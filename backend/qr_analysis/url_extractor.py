@@ -1,12 +1,10 @@
 
 from urllib.parse import urlparse, parse_qs
-import re
 
 
 def analyze_content(content):
 
-    # Clean extracted QR content
-    content = content.strip().replace("\u00a0", "")
+    content = str(content).strip().replace("\u00a0", " ")
 
     if not content:
         return {
@@ -14,8 +12,9 @@ def analyze_content(content):
             "message": "No content found"
         }
 
-    # 1. Check for UPI payment QR
+    # Handle UPI payment QR codes
     if content.lower().startswith("upi://pay"):
+
         parsed = urlparse(content)
         params = parse_qs(parsed.query)
 
@@ -28,46 +27,33 @@ def analyze_content(content):
             "transaction_note": params.get("tn", [None])[0]
         }
 
-    # 2. Check for website URLs
-    candidate = content
+    # Normalize www URLs
+    if content.lower().startswith("www."):
+        content = "https://" + content
 
-    if candidate.lower().startswith("www."):
-        candidate = "https://" + candidate
-
-    parsed = urlparse(candidate)
+    # Handle website URLs
+    parsed = urlparse(content)
 
     if parsed.scheme.lower() in ("http", "https") and parsed.hostname:
+
         return {
             "type": "website_url",
-            "url": candidate,
-            "scheme": parsed.scheme.lower(),
-            "domain": parsed.hostname.lower(),
+            "url": content,
+            "scheme": parsed.scheme,
+            "domain": parsed.hostname,
             "path": parsed.path
         }
 
-    # 3. Check for other URL-like content
-    if re.match(r"^[a-zA-Z][a-zA-Z0-9+.-]*://", content):
+    # Handle other URI schemes
+    if parsed.scheme:
         return {
             "type": "other_uri",
-            "content": content
+            "uri": content,
+            "scheme": parsed.scheme
         }
 
-    # 4. Other QR text
+    # Handle ordinary text
     return {
         "type": "text",
         "content": content
     }
-
-
-if __name__ == "__main__":
-
-    sample_urls = [
-        "https://www.thegreatcourses.com/",
-        "http://shawn1allen.github.io/Netflix-Clone/",
-        "upi://pay?pa=shop@upi&pn=Test%20Shop&am=100&cu=INR",
-        "Hello UPI Shield"
-    ]
-
-    for item in sample_urls:
-        print("\nInput:", item)
-        print("Analysis:", analyze_content(item))
