@@ -15,6 +15,11 @@ TARGETS = [
 
 df = pd.read_csv(DATASET)
 
+df = df.sample(
+    n=min(30000, len(df)),
+    random_state=42
+).reset_index(drop=True)
+
 print("Dataset loaded:", len(df), "records")
 
 print("\nExtracting dataset features...")
