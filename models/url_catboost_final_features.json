@@ -1,0 +1,74 @@
+{
+  "model_file": "url_catboost_final.cbm",
+  "feature_count": 26,
+  "feature_names": [
+    "url_length",
+    "domain_length",
+    "path_segment_count",
+    "path_character_count",
+    "num_dots",
+    "num_hyphens",
+    "num_underscores",
+    "num_question_marks",
+    "num_equal",
+    "num_at",
+    "num_digits",
+    "num_subdomains",
+    "domain_label_count",
+    "longest_label_length",
+    "domain_digit_ratio",
+    "domain_vowel_ratio",
+    "domain_letter_ratio",
+    "domain_entropy",
+    "tld_length",
+    "has_https",
+    "has_ip",
+    "has_obfuscation",
+    "has_punycode",
+    "has_suspicious_word",
+    "has_query",
+    "has_fragment"
+  ],
+  "label_mapping": {
+    "0": "Phishing",
+    "1": "Legitimate"
+  },
+  "training_dataset": "datasets\\urls\\url_dataset_train.csv",
+  "independent_test_dataset": "datasets\\urls\\url_dataset_test.csv",
+  "test_set_used_for_fitting_or_tuning": false,
+  "training_parameters": {
+    "iterations": 1000,
+    "depth": 8,
+    "learning_rate": 0.05,
+    "loss_function": "Logloss",
+    "eval_metric": "AUC",
+    "auto_class_weights": "Balanced",
+    "random_seed": 42,
+    "verbose": 100,
+    "allow_writing_files": false,
+    "thread_count": -1
+  },
+  "independent_test_metrics": {
+    "accuracy": 0.8180636127225445,
+    "phishing_precision": 0.7503644314868805,
+    "phishing_recall": 0.9016860083205606,
+    "phishing_f1": 0.8190949776230732,
+    "phishing_roc_auc": 0.9154014592448438,
+    "confusion_matrix_actual_predicted_order": [
+      "Legitimate",
+      "Phishing"
+    ],
+    "confusion_matrix": [
+      [
+        4061,
+        1370
+      ],
+      [
+        449,
+        4118
+      ]
+    ],
+    "false_positive_rate": 0.2522555698766341,
+    "false_negative_rate": 0.09831399167943945
+  }
+}
