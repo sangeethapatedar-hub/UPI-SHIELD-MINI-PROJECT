@@ -1,0 +1,39 @@
+{
+    "source": "C:\\Users\\sangeetha patedar\\Desktop\\UPI SHEILD\\UPI-SHIELD-MINI-PROJECT\\datasets\\urls\\phiusiil.csv",
+    "output": "C:\\Users\\sangeetha patedar\\Desktop\\UPI SHEILD\\UPI-SHIELD-MINI-PROJECT\\datasets\\urls\\phiusiil_clean.csv",
+    "original_records": 235795,
+    "clean_records": 235370,
+    "invalid_urls_removed": 0,
+    "duplicate_urls_removed": 425,
+    "label_mapping": {
+        "0": "Phishing",
+        "1": "Legitimate"
+    },
+    "label_counts": {
+        "1": 134850,
+        "0": 100520
+    },
+    "unique_domains_by_label": {
+        "0": 85281,
+        "1": 134850
+    },
+    "https_distribution": {
+        "0": {
+            "False": 51635,
+            "True": 48885
+        },
+        "1": {
+            "True": 134850
+        }
+    },
+    "path_distribution": {
+        "0": {
+            "with_path": 27279,
+            "without_path": 73241
+        },
+        "1": {
+            "with_path": 0,
+            "without_path": 134850
+        }
+    }
+}
