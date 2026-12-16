@@ -1,9 +1,15 @@
 
-from fastapi import APIRouter, UploadFile, File, HTTPException
+import os
+import tempfile
+
 import cv2
 import numpy as np
+from fastapi import APIRouter, File, HTTPException, UploadFile
+
+from backend.qr_analysis.qr_pipeline import analyze_qr_image
 
 router = APIRouter()
+
 
 @router.post("/scan-qr")
 async def scan_qr(file: UploadFile = File(...)):
@@ -16,6 +22,12 @@ async def scan_qr(file: UploadFile = File(...)):
 
     contents = await file.read()
 
+    if not contents:
+        raise HTTPException(
+            status_code=400,
+            detail="Uploaded image is empty"
+        )
+
     image_array = np.frombuffer(contents, np.uint8)
     image = cv2.imdecode(image_array, cv2.IMREAD_COLOR)
 
@@ -25,16 +37,35 @@ async def scan_qr(file: UploadFile = File(...)):
             detail="Invalid image"
         )
 
-    detector = cv2.QRCodeDetector()
-    data, points, _ = detector.detectAndDecode(image)
+    temporary_path = None
 
-    if not data:
-        raise HTTPException(
-            status_code=422,
-            detail="No QR code detected"
-        )
+    try:
+        with tempfile.NamedTemporaryFile(
+            suffix=".png",
+            delete=False
+        ) as temporary_file:
+            temporary_file.write(contents)
+            temporary_path = temporary_file.name
 
-    return {
-        "success": True,
-        "extracted_content": data
-    }
+        try:
+            result = analyze_qr_image(temporary_path)
+        except Exception as error:
+            raise HTTPException(
+                status_code=500,
+                detail="QR analysis failed"
+            ) from error
+
+        if not result.get("success", False):
+            raise HTTPException(
+                status_code=422,
+                detail=result.get(
+                    "message",
+                    "No readable QR content found"
+                )
+            )
+
+        return result
+
+    finally:
+        if temporary_path and os.path.exists(temporary_path):
+            os.unlink(temporary_path)

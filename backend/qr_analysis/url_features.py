@@ -1,84 +1,107 @@
 
-from urllib.parse import urlparse
-import ipaddress
+import re
 import math
-from collections import Counter
-
-
-def calculate_entropy(value):
-    """Calculate Shannon character entropy."""
-    if not value:
-        return 0.0
-
-    counts = Counter(value)
-    total = len(value)
-
-    entropy = 0.0
-
-    for count in counts.values():
-        probability = count / total
-        entropy -= probability * math.log2(probability)
-
-    return entropy
+from urllib.parse import urlsplit
 
 
 def extract_url_features(url):
+    url = str(url).strip().lower()
 
-    url = str(url).strip()
-
-    if not url:
-        raise ValueError("URL cannot be empty")
-
-    if "://" not in url:
-        url = "https://" + url
-
-    parsed = urlparse(url)
-
-    domain = (parsed.hostname or "").lower().strip(".")
-
-    if not domain:
-        raise ValueError("URL does not contain a valid hostname")
-
-    path = parsed.path.strip("/")
-
+    # Parse URL safely
     try:
-        ipaddress.ip_address(domain)
-        has_ip = 1
+        parsed = urlsplit(url)
+        domain = parsed.hostname or ""
+        path = parsed.path or ""
+        query = parsed.query or ""
     except ValueError:
-        has_ip = 0
+        domain = ""
+        path = ""
+        query = ""
 
-    # Split hostname into labels
-    labels = [
-        label for label in domain.split(".")
-        if label and label != "www"
+    # Remove www. for domain analysis
+    if domain.startswith("www."):
+        domain = domain[4:]
+
+    # Domain labels
+    domain_labels = domain.split(".") if domain else []
+    domain_label_count = len(domain_labels)
+
+    # Subdomain count
+    num_subdomains = max(0, domain_label_count - 2)
+
+    # Domain statistics
+    domain_length = len(domain)
+    domain_digits = sum(c.isdigit() for c in domain)
+    domain_letters = sum(c.isalpha() for c in domain)
+
+    domain_digit_ratio = (
+        domain_digits / domain_length if domain_length else 0
+    )
+
+    domain_letter_ratio = (
+        domain_letters / domain_length if domain_length else 0
+    )
+
+    domain_vowel_ratio = (
+        sum(c in "aeiou" for c in domain) / domain_length
+        if domain_length else 0
+    )
+
+    # Domain entropy
+    if domain:
+        probabilities = [
+            domain.count(char) / len(domain)
+            for char in set(domain)
+        ]
+        domain_entropy = -sum(
+            p * math.log2(p) for p in probabilities
+        )
+    else:
+        domain_entropy = 0
+
+    # Suspicious words:
+    # Check URL path and query, not the domain.
+    suspicious_words = [
+        "login", "verify", "bank", "secure",
+        "update", "signin", "account", "payment"
     ]
 
-    # Remove the final label (usually the TLD)
-    core_labels = labels[:-1] if len(labels) > 1 else labels
+    path_and_query = path + " " + query
 
-    domain_body = "".join(core_labels)
+    has_suspicious_word = any(
+        word in path_and_query
+        for word in suspicious_words
+    )
 
-    # Domain character statistics
-    digit_count = sum(c.isdigit() for c in domain_body)
-    letter_count = sum(c.isalpha() for c in domain_body)
-    vowel_count = sum(c in "aeiou" for c in domain_body)
+    # Detect IP address
+    has_ip = bool(
+        re.fullmatch(
+            r"(?:\d{1,3}\.){3}\d{1,3}",
+            domain
+        )
+    )
 
-    domain_length = len(domain)
+    # Detect obfuscation
+    has_obfuscation = (
+        "@" in url
+        or "%" in url
+        or "\\" in url
+    )
 
+    # Detect punycode
+    has_punycode = "xn--" in domain
+
+    # Path statistics
+    path_segments = [
+        segment for segment in path.split("/") if segment
+    ]
+
+    # Return features
     features = {
-
-        # Basic URL features
         "url_length": len(url),
         "domain_length": domain_length,
-
-        # Path features
-        "path_segment_count": len([
-            segment for segment in path.split("/")
-            if segment
-        ]),
+        "path_segment_count": len(path_segments),
         "path_character_count": len(path),
-
-        # URL character counts
         "num_dots": url.count("."),
         "num_hyphens": url.count("-"),
         "num_underscores": url.count("_"),
@@ -86,60 +109,25 @@ def extract_url_features(url):
         "num_equal": url.count("="),
         "num_at": url.count("@"),
         "num_digits": sum(c.isdigit() for c in url),
-
-        # Domain structure
-        "num_subdomains": max(
-            len(domain.split(".")) - 2, 0
-        ),
-        "domain_label_count": len(labels),
+        "num_subdomains": num_subdomains,
+        "domain_label_count": domain_label_count,
         "longest_label_length": max(
-            [len(label) for label in labels],
+            (len(label) for label in domain_labels),
             default=0
         ),
-
-        # Domain character ratios
-        "domain_digit_ratio": (
-            digit_count / len(domain_body)
-            if domain_body else 0
-        ),
-
-        "domain_vowel_ratio": (
-            vowel_count / letter_count
-            if letter_count else 0
-        ),
-
-        "domain_letter_ratio": (
-            letter_count / len(domain_body)
-            if domain_body else 0
-        ),
-
-        # Domain entropy
-        "domain_entropy": calculate_entropy(domain_body),
-
-        # TLD information
+        "domain_digit_ratio": domain_digit_ratio,
+        "domain_vowel_ratio": domain_vowel_ratio,
+        "domain_letter_ratio": domain_letter_ratio,
+        "domain_entropy": domain_entropy,
         "tld_length": (
-            len(domain.split(".")[-1])
-            if "." in domain else 0
+            len(domain_labels[-1]) if domain_labels else 0
         ),
-
-        # Security-related indicators
-        "has_https": int(parsed.scheme.lower() == "https"),
-        "has_ip": has_ip,
-
-        "has_obfuscation": int(
-            "%" in url or "@" in url
-        ),
-
-        "has_punycode": int("xn--" in domain),
-
-        "has_suspicious_word": int(
-            any(word in url.lower() for word in [
-                "login", "verify", "bank", "secure",
-                "update", "signin", "account", "payment"
-            ])
-        ),
-
-        "has_query": int(bool(parsed.query)),
+        "has_https": int(parsed.scheme == "https"),
+        "has_ip": int(has_ip),
+        "has_obfuscation": int(has_obfuscation),
+        "has_punycode": int(has_punycode),
+        "has_suspicious_word": int(has_suspicious_word),
+        "has_query": int(bool(query)),
         "has_fragment": int(bool(parsed.fragment))
     }
 

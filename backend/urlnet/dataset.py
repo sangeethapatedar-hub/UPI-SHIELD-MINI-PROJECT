@@ -1,170 +1,137 @@
+from pathlib import Path
+from urllib.parse import urlsplit
 
+import numpy as np
 import pandas as pd
 import torch
-
-from torch.utils.data import Dataset
 from sklearn.model_selection import GroupShuffleSplit
+from torch.utils.data import Dataset
 
 from backend.urlnet.preprocessing import URLPreprocessor
 
 
-DATASET_PATH = "datasets/urls/phiusiil.csv"
+ROOT = Path(__file__).resolve().parents[2]
+TRAIN_DATASET_PATH = ROOT / "datasets" / "urls" / "url_dataset_train.csv"
+TEST_DATASET_PATH = ROOT / "datasets" / "urls" / "url_dataset_test.csv"
+RANDOM_SEED = 42
 
 
 class URLDataset(Dataset):
-
     def __init__(self, char_sequences, word_sequences, labels):
-
-        self.chars = torch.tensor(
-            char_sequences,
-            dtype=torch.long
-        )
-
-        self.words = torch.tensor(
-            word_sequences,
-            dtype=torch.long
-        )
-
-        self.labels = torch.tensor(
-            labels,
-            dtype=torch.long
-        )
+        self.chars = torch.tensor(char_sequences, dtype=torch.long)
+        self.words = torch.tensor(word_sequences, dtype=torch.long)
+        self.labels = torch.tensor(labels, dtype=torch.long)
 
     def __len__(self):
         return len(self.labels)
 
     def __getitem__(self, index):
-
         return (
             self.chars[index],
             self.words[index],
-            self.labels[index]
+            self.labels[index],
         )
+
+
+def _domain_groups(frame: pd.DataFrame) -> pd.Series:
+    groups = []
+    for url, domain in zip(frame["url"], frame["registrable_domain"]):
+        dom = str(domain).strip().lower()
+        if dom:
+            groups.append(f"domain:{dom}")
+        else:
+            host = (urlsplit(str(url)).hostname or "").lower().rstrip(".")
+            groups.append(f"host:{host or url}")
+    return pd.Series(groups, index=frame.index)
 
 
 def load_and_split_dataset():
+    print("Loading combined domain-separated URL datasets...")
 
-    print("Loading PhiUSIIL dataset...")
+    train_all = pd.read_csv(TRAIN_DATASET_PATH, dtype=str, keep_default_na=False)
+    test_df = pd.read_csv(TEST_DATASET_PATH, dtype=str, keep_default_na=False)
 
-    df = pd.read_csv(DATASET_PATH)
+    train_all["label"] = train_all["label"].astype(int)
+    test_df["label"] = test_df["label"].astype(int)
 
-    df = df.dropna(subset=["URL", "label"]).copy()
+    # Keep all PhreshPhish training URLs and a balanced, de-biased sample of
+    # PhiUSIIL URLs (stripping artificial "www." on 65% of PhiUSIIL legitimate
+    # URLs so bare-apex homepages like google.com are represented).
+    phresh_df = train_all[
+        train_all["source"].str.contains("phreshphish_train")
+    ].copy()
+    phi_df = train_all[train_all["source"] == "phiusiil_clean"].copy()
 
-    df["URL"] = df["URL"].astype(str).str.strip()
+    phi_phish = phi_df[phi_df["label"] == 0].sample(
+        n=min(14000, int((phi_df["label"] == 0).sum())),
+        random_state=RANDOM_SEED,
+    )
+    phi_legit = phi_df[phi_df["label"] == 1].sample(
+        n=min(20000, int((phi_df["label"] == 1).sum())),
+        random_state=RANDOM_SEED,
+    ).copy()
 
-    # Remove duplicate URLs
-    df = df.drop_duplicates(subset=["URL"]).reset_index(drop=True)
+    rng = np.random.default_rng(RANDOM_SEED)
+    strip_mask = rng.random(len(phi_legit)) < 0.65
+    phi_legit.loc[strip_mask, "url"] = phi_legit.loc[
+        strip_mask, "url"
+    ].str.replace("https://www.", "https://", n=1, regex=False)
 
-    # Extract hostname for domain-level grouping
-    from urllib.parse import urlparse
+    pool_df = pd.concat(
+        [phresh_df, phi_phish, phi_legit], ignore_index=True
+    )
+    pool_groups = _domain_groups(pool_df)
 
-    def get_domain(url):
-        parsed = urlparse(
-            url if "://" in url else "https://" + url
-        )
-        return (parsed.hostname or "").lower()
-
-    df["domain"] = df["URL"].apply(get_domain)
-
-    df = df[df["domain"] != ""].reset_index(drop=True)
-
-    # Group-based 70/15/15 split
-    first_split = GroupShuffleSplit(
+    splitter = GroupShuffleSplit(
         n_splits=1,
-        test_size=0.30,
-        random_state=42
+        test_size=0.15,
+        random_state=RANDOM_SEED,
+    )
+    train_idx, val_idx = next(
+        splitter.split(pool_df, pool_df["label"], pool_groups)
     )
 
-    train_indices, remaining_indices = next(
-        first_split.split(
-            df,
-            groups=df["domain"]
-        )
-    )
+    train_df = pool_df.iloc[train_idx].reset_index(drop=True)
+    val_df = pool_df.iloc[val_idx].reset_index(drop=True)
 
-    train_df = df.iloc[train_indices].copy()
-    remaining_df = df.iloc[remaining_indices].copy()
-
-    second_split = GroupShuffleSplit(
-        n_splits=1,
-        test_size=0.50,
-        random_state=42
-    )
-
-    val_indices, test_indices = next(
-        second_split.split(
-            remaining_df,
-            groups=remaining_df["domain"]
-        )
-    )
-
-    val_df = remaining_df.iloc[val_indices].copy()
-    test_df = remaining_df.iloc[test_indices].copy()
-
-    # Verify domain separation
-    train_domains = set(train_df["domain"])
-    val_domains = set(val_df["domain"])
-    test_domains = set(test_df["domain"])
+    train_domains = set(pool_groups.iloc[train_idx])
+    val_domains = set(pool_groups.iloc[val_idx])
+    test_domains = set(_domain_groups(test_df))
 
     assert train_domains.isdisjoint(val_domains)
     assert train_domains.isdisjoint(test_domains)
     assert val_domains.isdisjoint(test_domains)
 
     print("\nDomain separation: PASSED")
-
     print("Training records:", len(train_df))
     print("Validation records:", len(val_df))
-    print("Testing records:", len(test_df))
+    print("Independent test records:", len(test_df))
 
-    print("Training domains:", len(train_domains))
-    print("Validation domains:", len(val_domains))
-    print("Testing domains:", len(test_domains))
-
-    # IMPORTANT: Fit vocabularies on training URLs only
-    processor = URLPreprocessor()
-
-    processor.fit(train_df["URL"].tolist())
+    # Fit vocabularies on training URLs only
+    processor = URLPreprocessor(
+        max_char_length=200,
+        max_word_length=50,
+        max_word_vocab_size=50000,
+        min_word_frequency=2,
+    )
+    processor.fit(train_df["url"].tolist())
 
     print("\nCharacter vocabulary:", len(processor.char_vocab))
     print("Word vocabulary:", len(processor.word_vocab))
 
-    train_chars, train_words = processor.transform(
-        train_df["URL"].tolist()
-    )
+    train_chars, train_words = processor.transform(train_df["url"].tolist())
+    val_chars, val_words = processor.transform(val_df["url"].tolist())
+    test_chars, test_words = processor.transform(test_df["url"].tolist())
 
-    val_chars, val_words = processor.transform(
-        val_df["URL"].tolist()
-    )
-
-    test_chars, test_words = processor.transform(
-        test_df["URL"].tolist()
-    )
-
-    # PhiUSIIL labels:
-    # 0 = Phishing
-    # 1 = Legitimate
-    # Convert to:
-    # 0 = Legitimate
-    # 1 = Phishing
+    # Dataset labels: 0 = Phishing, 1 = Legitimate
+    # URLNet labels: 0 = Legitimate, 1 = Phishing
     train_labels = (train_df["label"] == 0).astype(int).tolist()
     val_labels = (val_df["label"] == 0).astype(int).tolist()
     test_labels = (test_df["label"] == 0).astype(int).tolist()
 
-    train_dataset = URLDataset(
-        train_chars, train_words, train_labels
-    )
-
-    val_dataset = URLDataset(
-        val_chars, val_words, val_labels
-    )
-
-    test_dataset = URLDataset(
-        test_chars, test_words, test_labels
-    )
-
     return (
-        train_dataset,
-        val_dataset,
-        test_dataset,
-        processor
+        URLDataset(train_chars, train_words, train_labels),
+        URLDataset(val_chars, val_words, val_labels),
+        URLDataset(test_chars, test_words, test_labels),
+        processor,
     )

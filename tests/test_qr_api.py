@@ -1,0 +1,95 @@
+from pathlib import Path
+from unittest.mock import Mock
+
+import pytest
+from fastapi.testclient import TestClient
+
+from backend.main import app
+from backend.qr_analysis import qr_api
+
+
+ROOT = Path(__file__).resolve().parents[1]
+client = TestClient(app)
+
+
+@pytest.mark.parametrize(
+    ("image_path", "expected_url"),
+    [
+        (
+            ROOT
+            / "datasets"
+            / "QR Images"
+            / "benign_qr_images_500"
+            / "qr_0_benign_images.png",
+            "https://data.worldbank.org/"
+        ),
+        (
+            ROOT
+            / "datasets"
+            / "QR Images"
+            / "malicious_qr_images_500"
+            / "qr_0_malicious_images.png",
+            "http://mobildeniz2025firsatlari.duckdns.org/"
+        )
+    ]
+)
+def test_scan_qr_runs_complete_pipeline(
+    image_path,
+    expected_url,
+    monkeypatch
+):
+    pipeline = Mock(wraps=qr_api.analyze_qr_image)
+    monkeypatch.setattr(qr_api, "analyze_qr_image", pipeline)
+
+    response = client.post(
+        "/scan-qr",
+        files={
+            "file": (
+                image_path.name,
+                image_path.read_bytes(),
+                "image/png"
+            )
+        }
+    )
+
+    assert response.status_code == 200
+    result = response.json()
+    assert result["success"] is True
+    assert result["qr_type"] == "website_url"
+    assert result["extracted_content"]["url"] == expected_url
+    assert {
+        "url_analysis",
+        "threat_intelligence",
+        "risk_assessment"
+    }.issubset(result)
+    assert pipeline.call_count == 1
+
+
+def test_scan_qr_rejects_invalid_image():
+    response = client.post(
+        "/scan-qr",
+        files={"file": ("invalid.png", b"not an image", "image/png")}
+    )
+
+    assert response.status_code == 400
+    assert response.json() == {"detail": "Invalid image"}
+
+
+def test_scan_qr_rejects_image_without_readable_qr():
+    image_path = ROOT / "docs" / "catboost_feature_importance.png"
+
+    response = client.post(
+        "/scan-qr",
+        files={
+            "file": (
+                image_path.name,
+                image_path.read_bytes(),
+                "image/png"
+            )
+        }
+    )
+
+    assert response.status_code == 422
+    assert response.json() == {
+        "detail": "No readable QR content found."
+    }

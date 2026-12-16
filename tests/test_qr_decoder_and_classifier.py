@@ -1,0 +1,92 @@
+import cv2
+import numpy as np
+from pathlib import Path
+
+from backend.qr_analysis.qr_decoder import decode_qr
+from backend.qr_analysis.risk_analyser import assess_url_risk
+from backend.qr_analysis.url_classifier import HybridURLClassifier
+from backend.qr_analysis.url_extractor import analyze_content
+from backend.urlnet.predict import URLNetPredictor
+
+
+ROOT = Path(__file__).resolve().parents[1]
+SAMPLE_QR = (
+    ROOT
+    / "datasets"
+    / "QR Images"
+    / "benign_qr_images_500"
+    / "qr_0_benign_images.png"
+)
+
+
+def test_decode_qr_handles_cropped_inverted_rgba_and_rotated(tmp_path):
+    gray = cv2.imread(str(SAMPLE_QR), cv2.IMREAD_GRAYSCALE)
+    assert gray is not None
+
+    ys, xs = np.where(gray < 128)
+    cropped = gray[ys.min():ys.max() + 1, xs.min():xs.max() + 1]
+    inverted = cv2.bitwise_not(gray)
+    rotated = np.rot90(gray)
+
+    rgba = np.zeros((gray.shape[0], gray.shape[1], 4), dtype=np.uint8)
+    rgba[:, :, 3] = np.where(gray < 128, 255, 0)
+
+    for name, arr in (
+        ("cropped.png", cropped),
+        ("inverted.png", inverted),
+        ("rotated.png", rotated),
+        ("rgba.png", rgba),
+    ):
+        path = tmp_path / name
+        assert cv2.imwrite(str(path), arr)
+        assert decode_qr(str(path)) == "https://data.worldbank.org/"
+
+
+def test_url_extractor_normalizes_bare_domains_and_preserves_text():
+    bare = analyze_content("google.com")
+    assert bare["type"] == "website_url"
+    assert bare["url"] == "https://google.com"
+
+    bare_path = analyze_content("github.com/login")
+    assert bare_path["type"] == "website_url"
+    assert bare_path["url"] == "https://github.com/login"
+
+    txt = analyze_content("Hello world")
+    assert txt["type"] == "text"
+
+    filename = analyze_content("readme.txt")
+    assert filename["type"] == "text"
+
+
+def test_hybrid_and_urlnet_classify_real_world_and_phishing_urls():
+    hybrid = HybridURLClassifier()
+    urlnet = URLNetPredictor()
+
+    for legit_url in (
+        "https://google.com",
+        "https://google.com/",
+        "https://www.google.com/",
+        "https://wikipedia.org/",
+        "https://data.worldbank.org/",
+        "https://phonepe.com/",
+    ):
+        pred = hybrid.predict(legit_url)
+        risk = assess_url_risk(pred)
+        unet_pred = urlnet.predict(legit_url)
+        assert pred["classification"] == "LEGITIMATE", legit_url
+        assert risk["risk_level"] == "LOW", (legit_url, risk)
+        assert unet_pred["classification"] == "LEGITIMATE", legit_url
+
+    for phish_url in (
+        "http://mobildeniz2025firsatlari.duckdns.org/",
+        "https://app--sso--robinhood---com.webflow.io/",
+        "https://claim.usualrewards.sbs/?naps",
+        "http://192.168.1.1/upi/verify-account",
+        "http://mitamskmask_lgoinm.godaddysites.com/",
+    ):
+        pred = hybrid.predict(phish_url)
+        risk = assess_url_risk(pred)
+        unet_pred = urlnet.predict(phish_url)
+        assert pred["classification"] == "PHISHING", phish_url
+        assert risk["risk_level"] == "HIGH", (phish_url, risk)
+        assert unet_pred["classification"] == "PHISHING", phish_url

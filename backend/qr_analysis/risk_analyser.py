@@ -1,4 +1,3 @@
-
 def assess_url_risk(prediction):
     """
     Generate a risk assessment from the hybrid URL classifier.
@@ -9,35 +8,28 @@ def assess_url_risk(prediction):
     phishing_probability = float(
         prediction.get("phishing_probability", 0)
     )
+    autoencoder_flag = bool(prediction.get("autoencoder_flag", False))
+    catboost_flag = bool(prediction.get("catboost_flag", False))
+    urlnet_flag = bool(prediction.get("urlnet_flag", False))
 
-    autoencoder_flag = bool(
-        prediction.get("autoencoder_flag", False)
-    )
-
-    catboost_flag = bool(
-        prediction.get("catboost_flag", False)
-    )
-
-    # Use CatBoost probability as the main risk signal.
     risk_score = phishing_probability
-
     reasons = []
 
     if catboost_flag:
-        reasons.append(
-            "CatBoost detected phishing-like URL patterns."
-        )
+        reasons.append("CatBoost detected phishing-like URL structure.")
+
+    if urlnet_flag:
+        reasons.append("URLNet detected phishing-like character/token patterns.")
 
     if autoencoder_flag:
         risk_score += 15
-        reasons.append(
-            "Autoencoder detected unusual URL characteristics."
-        )
+        if prediction.get("malformed_hostname_error"):
+            reasons.append("URL hostname failed strict DNS/IDNA validation.")
+        else:
+            reasons.append("Autoencoder detected unusual URL characteristics.")
 
     if not reasons:
-        reasons.append(
-            "Neither detection model flagged this URL."
-        )
+        reasons.append("No detection model flagged this URL.")
 
     risk_score = min(round(risk_score), 100)
 
@@ -55,5 +47,5 @@ def assess_url_risk(prediction):
         "risk_score": risk_score,
         "risk_level": risk_level,
         "reasons": reasons,
-        "recommendation": recommendation
+        "recommendation": recommendation,
     }

@@ -1,7 +1,43 @@
-
-import re
 import json
+import re
 from collections import Counter
+from urllib.parse import urlsplit, urlunsplit
+
+
+def canonicalize_url(url: str) -> str:
+    """Normalize scheme/host case and ensure root URLs have a trailing slash."""
+    value = str(url).strip()
+    if not value:
+        return ""
+    if "://" not in value:
+        value = "https://" + value
+    try:
+        parsed = urlsplit(value)
+        scheme = parsed.scheme.lower()
+        hostname = (parsed.hostname or "").rstrip(".").lower()
+        if not scheme or not hostname:
+            return value.lower()
+        port = parsed.port
+        host = f"[{hostname}]" if ":" in hostname else hostname
+        if port is not None and not (
+            (scheme == "http" and port == 80)
+            or (scheme == "https" and port == 443)
+        ):
+            host = f"{host}:{port}"
+        userinfo = (
+            parsed.netloc.rsplit("@", 1)[0] + "@"
+            if "@" in parsed.netloc
+            else ""
+        )
+        return urlunsplit((
+            scheme,
+            userinfo + host,
+            parsed.path or "/",
+            parsed.query,
+            parsed.fragment,
+        ))
+    except ValueError:
+        return value.lower()
 
 
 class URLPreprocessor:
@@ -41,8 +77,9 @@ class URLPreprocessor:
         word_counter = Counter()
 
         for url in urls:
-            char_counter.update(self.tokenize_chars(url))
-            word_counter.update(self.tokenize_words(url))
+            canonical = canonicalize_url(url)
+            char_counter.update(self.tokenize_chars(canonical))
+            word_counter.update(self.tokenize_words(canonical))
 
         # Build character vocabulary
         for char, _ in char_counter.most_common():
@@ -79,8 +116,9 @@ class URLPreprocessor:
 
         for url in urls:
 
-            chars = self.tokenize_chars(url)
-            words = self.tokenize_words(url)
+            canonical = canonicalize_url(url)
+            chars = self.tokenize_chars(canonical)
+            words = self.tokenize_words(canonical)
 
             char_sequences.append(
                 self.encode(chars, self.char_vocab, self.max_char_length)
