@@ -1,0 +1,83 @@
+{
+  "model_file": "url_catboost_v2.cbm",
+  "feature_count": 37,
+  "feature_names": [
+    "url_length",
+    "scheme_is_https",
+    "url_has_userinfo",
+    "hostname_length",
+    "hostname_label_count",
+    "hostname_subdomain_count",
+    "registrable_domain_available",
+    "public_suffix_label_count",
+    "hostname_longest_label_length",
+    "hostname_digit_count",
+    "hostname_digit_ratio",
+    "hostname_letter_ratio",
+    "hostname_vowel_ratio",
+    "hostname_entropy",
+    "hostname_hyphen_count",
+    "hostname_underscore_count",
+    "hostname_is_ip",
+    "hostname_has_punycode",
+    "path_length",
+    "path_segment_count",
+    "path_dot_count",
+    "path_digit_count",
+    "path_hyphen_count",
+    "path_underscore_count",
+    "path_percent_escape_count",
+    "path_uppercase_count",
+    "query_present",
+    "query_length",
+    "query_parameter_count",
+    "query_digit_count",
+    "query_hyphen_count",
+    "query_underscore_count",
+    "query_percent_escape_count",
+    "query_uppercase_count",
+    "fragment_present",
+    "fragment_length",
+    "fragment_digit_count"
+  ],
+  "label_mapping": {
+    "0": "Phishing",
+    "1": "Legitimate"
+  },
+  "validation_metrics": {
+    "accuracy": 0.9647118845837703,
+    "phishing_precision": 0.9757481940144479,
+    "phishing_recall": 0.9352787394898608,
+    "phishing_f1": 0.9550849597748836,
+    "phishing_roc_auc": 0.9846473375580383,
+    "false_positive_rate": 0.015571753123816735,
+    "confusion_matrix_legit_phish": [
+      [
+        20799,
+        329
+      ],
+      [
+        916,
+        13237
+      ]
+    ]
+  },
+  "independent_test_metrics": {
+    "accuracy": 0.8760256153692215,
+    "phishing_precision": 0.9039863879436072,
+    "phishing_recall": 0.8150339688801227,
+    "phishing_f1": 0.8572087126887173,
+    "phishing_roc_auc": 0.9449177986633902,
+    "false_positive_rate": 0.07273062051187626,
+    "confusion_matrix_legit_phish": [
+      [
+        5036,
+        395
+      ],
+      [
+        844,
+        3719
+      ]
+    ]
+  }
+}
