@@ -1,4 +1,4 @@
-"""Run the configured local URL classifier on one typed URL."""
+"""Run the configured local URL classifier and risk analysis on one typed URL."""
 
 import pickle
 import sys
@@ -11,10 +11,20 @@ if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
 
-def _validate_url(url):
-    if not url or any(character.isspace() for character in url):
+def _normalize_and_validate_url(raw_input):
+    from backend.qr_analysis.url_extractor import analyze_content
+
+    value = str(raw_input).strip()
+    if not value or any(character.isspace() for character in value):
         raise ValueError("Enter a non-empty URL without embedded whitespace.")
 
+    extracted = analyze_content(value)
+    if extracted.get("type") != "website_url":
+        raise ValueError(
+            "Enter a valid website URL (e.g., https://google.com or google.com)."
+        )
+
+    url = extracted["url"]
     try:
         parsed = urlsplit(url)
         _ = parsed.port
@@ -26,16 +36,18 @@ def _validate_url(url):
     if not parsed.netloc or not parsed.hostname:
         raise ValueError("URL must include a hostname.")
 
+    return url
+
 
 def main():
     try:
-        url = input("Enter URL to analyze locally: ").strip()
+        raw_url = input("Enter URL to analyze locally: ").strip()
     except EOFError:
         print("No URL was entered.", file=sys.stderr)
         return 2
 
     try:
-        _validate_url(url)
+        url = _normalize_and_validate_url(raw_url)
     except ValueError as error:
         print(f"Invalid URL: {error}", file=sys.stderr)
         return 2
@@ -48,6 +60,7 @@ def main():
             CATBOOST_PATH,
             HybridURLClassifier,
         )
+        from backend.threat_intelligence.openphish import check_phishing_url
     except (ImportError, OSError) as error:
         print(
             f"Classifier dependency import failed: "
@@ -80,6 +93,7 @@ def main():
 
     try:
         prediction = classifier.predict(url)
+        threat_result = check_phishing_url(url)
         risk = assess_url_risk(prediction)
     except (
         CatBoostError,
@@ -95,19 +109,36 @@ def main():
         )
         return 1
 
+    if threat_result.get("status") == "KNOWN_PHISHING":
+        prediction["classification"] = "PHISHING"
+        risk["risk_score"] = 100
+        risk["risk_level"] = "HIGH"
+        risk["reasons"].append(
+            "URL matched a known phishing URL in OpenPhish."
+        )
+        risk["recommendation"] = (
+            "Do not open this link. It is listed as a known phishing URL."
+        )
+
     classification = prediction["classification"].title()
-    print(f"\nPrediction: {classification}")
-    print(
-        "Project risk score: "
-        f"{risk['risk_score']}/100 ({risk['risk_level']})"
-    )
-    print(
-        "Phishing probability: "
-        f"{prediction['phishing_probability']}%"
-    )
+    risk["prediction"] = classification
+
+    print("\n========== URL PREDICTION & RISK ANALYSIS ==========")
+    print(f"URL: {url}")
+    print(f"Prediction: {classification}")
+    print(f"Risk Score: {risk['risk_score']}/100 ({risk['risk_level']})")
+    print(f"Overall Phishing Probability: {prediction['phishing_probability']}%")
+    print(f"  - CatBoost Probability: {prediction.get('catboost_probability')}%")
+    print(f"  - URLNet Probability: {prediction.get('urlnet_probability')}%")
+    print(f"  - Autoencoder Anomaly: {prediction.get('autoencoder_flag')}")
+    print(f"Detection Summary: {prediction.get('detection_reason')}")
+    print(f"Threat Intelligence (OpenPhish): {threat_result.get('status')}")
+    print("Risk Reasons:")
+    for reason in risk["reasons"]:
+        print(f"  - {reason}")
+    print(f"Recommendation: {risk['recommendation']}")
     print(f"Configured CatBoost model: {CATBOOST_PATH}")
-    print("Risk score is a project heuristic, not a calibrated probability.")
-    print("The URL was analyzed locally; it was not visited.")
+    print("====================================================")
     return 0
 
 

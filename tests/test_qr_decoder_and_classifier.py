@@ -3,6 +3,7 @@ import numpy as np
 from pathlib import Path
 
 from backend.qr_analysis.qr_decoder import decode_qr
+from backend.qr_analysis.qr_pipeline import analyze_qr_image
 from backend.qr_analysis.risk_analyser import assess_url_risk
 from backend.qr_analysis.url_classifier import HybridURLClassifier
 from backend.qr_analysis.url_extractor import analyze_content
@@ -16,6 +17,13 @@ SAMPLE_QR = (
     / "QR Images"
     / "benign_qr_images_500"
     / "qr_0_benign_images.png"
+)
+SAMPLE_MALICIOUS_QR = (
+    ROOT
+    / "datasets"
+    / "QR Images"
+    / "malicious_qr_images_500"
+    / "qr_0_malicious_images.png"
 )
 
 
@@ -90,3 +98,21 @@ def test_hybrid_and_urlnet_classify_real_world_and_phishing_urls():
         assert pred["classification"] == "PHISHING", phish_url
         assert risk["risk_level"] == "HIGH", (phish_url, risk)
         assert unet_pred["classification"] == "PHISHING", phish_url
+
+
+def test_qr_pipeline_includes_prediction_and_risk_analysis():
+    benign = analyze_qr_image(str(SAMPLE_QR))
+    assert benign["success"] is True
+    assert benign["prediction"] == "Legitimate"
+    assert benign["risk_assessment"]["prediction"] == "Legitimate"
+    assert benign["risk_assessment"]["risk_level"] == "LOW"
+    assert benign["risk_assessment"]["reasons"]
+    assert benign["risk_assessment"]["recommendation"]
+
+    malicious = analyze_qr_image(str(SAMPLE_MALICIOUS_QR))
+    assert malicious["success"] is True
+    assert malicious["prediction"] == "Phishing"
+    assert malicious["risk_assessment"]["prediction"] == "Phishing"
+    assert malicious["risk_assessment"]["risk_level"] == "HIGH"
+    assert malicious["risk_assessment"]["reasons"]
+    assert malicious["risk_assessment"]["recommendation"]

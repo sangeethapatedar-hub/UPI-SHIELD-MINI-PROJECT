@@ -22,12 +22,11 @@ def analyze_qr_image(image_path):
     if not content:
         return {
             "success": False,
-            "message": "No readable QR content found."
+            "message": "No readable QR content found.",
         }
 
     # STEP 2: Identify QR content
     extracted = analyze_content(content)
-
     qr_type = extracted.get("type")
 
     print("\n========== QR ANALYSIS ==========")
@@ -36,11 +35,8 @@ def analyze_qr_image(image_path):
     # ==================================================
     # CASE 1: WEBSITE URL QR
     # ==================================================
-
     if qr_type == "website_url":
-
         url = extracted["url"]
-
         print("Extracted URL:", url)
 
         # STEP 3: Local ML classification
@@ -55,34 +51,38 @@ def analyze_qr_image(image_path):
 
         # STEP 6: Escalate risk for confirmed phishing match
         if threat_result.get("status") == "KNOWN_PHISHING":
-
+            prediction["classification"] = "PHISHING"
             risk["risk_score"] = 100
             risk["risk_level"] = "HIGH"
-
             risk["reasons"].append(
                 "URL matched a known phishing URL in OpenPhish."
             )
-
             risk["recommendation"] = (
                 "Do not open this link. "
                 "It is listed as a known phishing URL."
             )
 
+        prediction_label = (
+            "Phishing"
+            if prediction.get("classification") == "PHISHING"
+            else "Legitimate"
+        )
+        risk["prediction"] = prediction_label
+
         result = {
             "success": True,
             "qr_type": "website_url",
+            "prediction": prediction_label,
             "extracted_content": extracted,
             "url_analysis": prediction,
             "threat_intelligence": threat_result,
-            "risk_assessment": risk
+            "risk_assessment": risk,
         }
 
     # ==================================================
     # CASE 2: UPI PAYMENT QR
     # ==================================================
-
     elif qr_type == "upi_payment":
-
         print("UPI ID:", extracted.get("upi_id"))
         print("Payee:", extracted.get("payee_name"))
         print("Amount:", extracted.get("amount"))
@@ -93,57 +93,42 @@ def analyze_qr_image(image_path):
         result = {
             "success": True,
             "qr_type": "upi_payment",
-
             "extracted_content": extracted,
-
             "upi_analysis": {
                 "upi_id": extracted.get("upi_id"),
                 "payee_name": extracted.get("payee_name"),
                 "amount": extracted.get("amount"),
                 "currency": extracted.get("currency"),
-                "transaction_note": extracted.get(
-                    "transaction_note"
-                ),
-                "validation": extracted.get("validation")
+                "transaction_note": extracted.get("transaction_note"),
+                "validation": extracted.get("validation"),
             },
-
-            "risk_assessment": upi_risk
+            "risk_assessment": upi_risk,
         }
 
     # ==================================================
     # CASE 3: OTHER URI
     # ==================================================
-
     elif qr_type == "other_uri":
-
         result = {
             "success": True,
             "qr_type": "other_uri",
             "extracted_content": extracted,
-
             "risk_assessment": {
                 "risk_score": None,
                 "risk_level": "UNASSESSED",
-                "reasons": [
-                    "Unsupported URI scheme."
-                ],
-                "recommendation": (
-                    "Do not interact with unverified content."
-                )
-            }
+                "reasons": ["Unsupported URI scheme."],
+                "recommendation": "Do not interact with unverified content.",
+            },
         }
 
     # ==================================================
     # CASE 4: ORDINARY TEXT
     # ==================================================
-
     else:
-
         result = {
             "success": True,
             "qr_type": qr_type,
             "extracted_content": extracted,
-
             "risk_assessment": {
                 "risk_score": None,
                 "risk_level": "UNASSESSED",
@@ -151,25 +136,28 @@ def analyze_qr_image(image_path):
                     "QR content is not currently supported "
                     "by the risk engine."
                 ],
-                "recommendation": (
-                    "Do not act on unverified content."
-                )
-            }
+                "recommendation": "Do not act on unverified content.",
+            },
         }
 
     # STEP 7: Print final report
-    print("\n========== FINAL RISK REPORT ==========")
-    print(result["risk_assessment"])
+    risk_report = result["risk_assessment"]
+    print("\n========== FINAL PREDICTION & RISK REPORT ==========")
+    if "prediction" in result:
+        print("Prediction:", result["prediction"])
+    print(
+        f"Risk Score: {risk_report.get('risk_score')} "
+        f"({risk_report.get('risk_level')})"
+    )
+    print("Reasons:", risk_report.get("reasons"))
+    print("Recommendation:", risk_report.get("recommendation"))
+    print("====================================================")
 
     return result
 
 
 if __name__ == "__main__":
-
-    image_path = input(
-        "Enter complete QR image path: "
-    ).strip()
-
+    image_path = input("Enter complete QR image path: ").strip()
     result = analyze_qr_image(image_path)
 
     print("\n========== COMPLETE RESULT ==========")

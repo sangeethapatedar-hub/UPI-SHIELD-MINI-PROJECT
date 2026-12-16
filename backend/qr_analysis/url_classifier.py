@@ -193,11 +193,18 @@ class HybridURLClassifier:
 
 
 if __name__ == "__main__":
+    from backend.qr_analysis.risk_analyser import assess_url_risk
+
     classifier = HybridURLClassifier()
     test_url = input("Enter URL to analyze: ").strip()
     result = classifier.predict(test_url)
+    risk = assess_url_risk(result)
+    risk["prediction"] = result["classification"].title()
 
     print("\n========== HYBRID URL ANALYSIS ==========")
     for key, value in result.items():
+        print(f"{key}: {value}")
+    print("\n========== RISK ANALYSIS ==========")
+    for key, value in risk.items():
         print(f"{key}: {value}")
     print("=========================================")
