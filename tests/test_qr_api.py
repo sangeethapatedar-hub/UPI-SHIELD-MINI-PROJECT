@@ -65,6 +65,47 @@ def test_scan_qr_runs_complete_pipeline(
     assert pipeline.call_count == 1
 
 
+def test_analyze_url_includes_catboost_shap_explanation():
+    response = client.post(
+        "/analyze-url",
+        json={"url": "https://google.com"},
+    )
+
+    assert response.status_code == 200
+    result = response.json()
+    assert result["success"] is True
+    assert result["prediction"]["classification"] == "LEGITIMATE"
+    assert set(result["prediction"]).issuperset({
+        "catboost_probability",
+        "urlnet_probability",
+        "phishing_probability",
+        "shap_explanation",
+    })
+    shap_result = result["prediction"]["shap_explanation"]
+    assert shap_result["error"] is None
+    assert len(shap_result["top_features"]) == 5
+    assert result["shap_headline"] == (
+        "SHAP - Why was this URL considered legitimate?"
+    )
+
+
+def test_analyze_arbitrary_real_world_url():
+    response = client.post(
+        "/analyze-url",
+        json={"url": "https://www.microsoft.com/en-us/"},
+    )
+
+    assert response.status_code == 200
+    result = response.json()
+    assert result["prediction"]["classification"] in {
+        "LEGITIMATE",
+        "PHISHING",
+    }
+    assert result["prediction"]["shap_explanation"]["top_features"]
+    assert result["shap_headline"].startswith("SHAP -")
+    assert result["shap_summary"]
+
+
 def test_scan_qr_rejects_invalid_image():
     response = client.post(
         "/scan-qr",

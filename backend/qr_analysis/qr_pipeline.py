@@ -1,5 +1,11 @@
 import json
+import sys
 from functools import lru_cache
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
 
 from backend.qr_analysis.qr_decoder import decode_qr
 from backend.qr_analysis.url_extractor import analyze_content
@@ -13,6 +19,70 @@ from backend.threat_intelligence.openphish import check_phishing_url
 @lru_cache(maxsize=1)
 def _get_url_classifier():
     return HybridURLClassifier()
+
+
+def analyze_url(url):
+    extracted = analyze_content(url)
+    normalized_url = extracted["url"] if extracted.get("type") == "website_url" else url
+    prediction = _get_url_classifier().predict(normalized_url)
+    threat_result = check_phishing_url(normalized_url)
+    risk = assess_url_risk(prediction)
+
+    if threat_result.get("status") == "KNOWN_PHISHING":
+        prediction["classification"] = "PHISHING"
+        risk["risk_score"] = 100
+        risk["risk_level"] = "HIGH"
+        risk["reasons"].append(
+            "URL matched a known phishing URL in OpenPhish."
+        )
+        risk["recommendation"] = (
+            "Do not open this link. "
+            "It is listed as a known phishing URL."
+        )
+
+    prediction_label = (
+        "Phishing"
+        if prediction.get("classification") == "PHISHING"
+        else "Legitimate"
+    )
+    risk["prediction"] = prediction_label
+
+    shap_result = prediction.get("shap_explanation") or {}
+    shap_top = shap_result.get("top_features") or []
+    if prediction.get("classification") == "PHISHING":
+        shap_summary = [
+            f"{item['explanation']} This feature increased the CatBoost phishing contribution."
+            for item in shap_top
+            if item["shap_value"] >= 0
+        ][:3]
+    else:
+        shap_summary = [
+            f"{item['explanation']} This feature decreased the CatBoost phishing contribution."
+            for item in shap_top
+            if item["shap_value"] < 0
+        ][:3]
+    if not shap_summary:
+        shap_summary = ["No individual SHAP feature contribution was available."]
+
+    return {
+        "success": True,
+        "qr_type": "website_url",
+        "prediction": prediction_label,
+        "extracted_content": extracted,
+        "url_analysis": prediction,
+        "threat_intelligence": threat_result,
+        "risk_assessment": risk,
+        "shap_headline": (
+            "SHAP - Why was this URL "
+            + (
+                "flagged?"
+                if prediction.get("classification") == "PHISHING"
+                else "considered legitimate?"
+            )
+        ),
+        "shap_explanation": shap_result,
+        "shap_summary": shap_summary,
+    }
 
 
 def _print_report(result):
@@ -43,11 +113,29 @@ def _print_report(result):
             "  - URLNet Probability: "
             f"{url_analysis.get('urlnet_probability')}%"
         )
-        print(
-            "  - Autoencoder Anomaly: "
-            f"{url_analysis.get('autoencoder_flag')}"
-        )
         print(f"Detection Summary: {url_analysis.get('detection_reason')}")
+        print(
+            "SHAP - Why was this URL "
+            + (
+                "flagged?"
+                if result.get("prediction") == "Phishing"
+                else "considered legitimate?"
+            )
+        )
+        shap_result = url_analysis.get("shap_explanation") or {}
+        if shap_result.get("top_features"):
+            print("Top CatBoost SHAP Features:")
+            for item in shap_result["top_features"]:
+                print(
+                    f"  - {item['feature']} = {item['actual_value']}: "
+                    f"{item['shap_value']:+.6f} ({item['direction']})"
+                )
+            print("SHAP Explanation Summary:")
+            for item in shap_result["top_features"][:3]:
+                print(
+                    f"  - {item['explanation']} "
+                    f"({item['direction']})."
+                )
         print(f"Threat Intelligence (OpenPhish): {threat.get('status')}")
     elif qr_type == "upi_payment":
         upi_info = result.get("upi_analysis", {})
@@ -97,46 +185,7 @@ def analyze_qr_image(image_path):
     if qr_type == "website_url":
         url = extracted["url"]
         print("Extracted URL:", url)
-
-        # STEP 3: Local ML classification
-        classifier = _get_url_classifier()
-        prediction = classifier.predict(url)
-
-        # STEP 4: OpenPhish threat intelligence
-        threat_result = check_phishing_url(url)
-
-        # STEP 5: Initial ML risk assessment
-        risk = assess_url_risk(prediction)
-
-        # STEP 6: Escalate risk for confirmed phishing match
-        if threat_result.get("status") == "KNOWN_PHISHING":
-            prediction["classification"] = "PHISHING"
-            risk["risk_score"] = 100
-            risk["risk_level"] = "HIGH"
-            risk["reasons"].append(
-                "URL matched a known phishing URL in OpenPhish."
-            )
-            risk["recommendation"] = (
-                "Do not open this link. "
-                "It is listed as a known phishing URL."
-            )
-
-        prediction_label = (
-            "Phishing"
-            if prediction.get("classification") == "PHISHING"
-            else "Legitimate"
-        )
-        risk["prediction"] = prediction_label
-
-        result = {
-            "success": True,
-            "qr_type": "website_url",
-            "prediction": prediction_label,
-            "extracted_content": extracted,
-            "url_analysis": prediction,
-            "threat_intelligence": threat_result,
-            "risk_assessment": risk,
-        }
+        result = analyze_url(url)
 
     # ==================================================
     # CASE 2: UPI PAYMENT QR

@@ -1,0 +1,41 @@
+{
+    "catboost_phishing_threshold": 0.5,
+    "urlnet_phishing_threshold": 0.5,
+    "ensemble_phishing_threshold": 0.5,
+    "autoencoder_anomaly_threshold": 0.4489858150482178,
+    "catboost_test_metrics": {
+        "accuracy": 0.8760256153692215,
+        "phishing_precision": 0.9039863879436072,
+        "phishing_recall": 0.8150339688801227,
+        "phishing_f1": 0.8572087126887173,
+        "phishing_roc_auc": 0.9449177986633902,
+        "false_positive_rate": 0.07273062051187626,
+        "confusion_matrix_legit_phish": [
+            [
+                5036,
+                395
+            ],
+            [
+                844,
+                3719
+            ]
+        ]
+    },
+    "hybrid_cb_ae_test_metrics": {
+        "accuracy": 0.8756253752251351,
+        "phishing_precision": 0.8969392635102822,
+        "phishing_recall": 0.8220468989699758,
+        "phishing_f1": 0.8578616352201258,
+        "false_positive_rate": 0.0793592340268827,
+        "confusion_matrix_legit_phish": [
+            [
+                5000,
+                431
+            ],
+            [
+                812,
+                3751
+            ]
+        ]
+    }
+}

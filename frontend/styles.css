@@ -1,0 +1,64 @@
+:root {
+  color-scheme: dark;
+  --bg: #09111f;
+  --panel: #111b2b;
+  --line: #26374f;
+  --text: #edf4ff;
+  --muted: #9fb0c7;
+  --red: #ef6262;
+  --green: #56c596;
+  --blue: #72a7ff;
+}
+
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  min-height: 100vh;
+  font-family: Inter, Segoe UI, Arial, sans-serif;
+  background: radial-gradient(circle at top, #182941 0, var(--bg) 55%);
+  color: var(--text);
+}
+.shell { max-width: 1080px; margin: 0 auto; padding: 48px 20px; }
+.panel { background: rgba(17, 27, 43, .96); border: 1px solid var(--line); border-radius: 18px; padding: 32px; box-shadow: 0 20px 60px rgba(0,0,0,.25); }
+.eyebrow { color: var(--blue); text-transform: uppercase; letter-spacing: .12em; font-weight: 800; margin: 0 0 8px; }
+h1 { margin: 0 0 24px; font-size: clamp(28px, 5vw, 44px); }
+h2 { margin: 0 0 16px; font-size: 20px; }
+label, .label { color: var(--muted); font-size: 13px; display: block; margin-bottom: 8px; }
+.search-row { display: grid; grid-template-columns: 1fr auto; gap: 10px; }
+#qr-form { margin-top: 14px; }
+input { width: 100%; border: 1px solid var(--line); border-radius: 10px; background: #0b1422; color: var(--text); padding: 14px 16px; }
+button { border: 0; border-radius: 10px; background: var(--blue); color: #07111f; font-weight: 800; padding: 0 20px; cursor: pointer; }
+.status { min-height: 20px; color: var(--muted); }
+.hidden { display: none; }
+.results { display: grid; gap: 18px; }
+.prediction-card, .probability-grid { display: grid; grid-template-columns: 1fr auto; gap: 16px; background: #0b1422; border: 1px solid var(--line); border-radius: 12px; padding: 18px; }
+.url { word-break: break-all; margin: 0; }
+.classification { color: var(--red); font-size: 22px; }
+.classification.legitimate { color: var(--green); }
+.probability-grid { grid-template-columns: repeat(3, 1fr); }
+.probability-grid div { display: grid; gap: 6px; text-align: center; border-right: 1px solid var(--line); }
+.probability-grid div:last-child { border-right: 0; }
+.probability-grid span { color: var(--muted); }
+.chart-section, .summary { background: #0b1422; border: 1px solid var(--line); border-radius: 12px; padding: 18px; }
+.scope-note { color: var(--muted); margin: -8px 0 14px; }
+.feature-row { display: grid; grid-template-columns: 180px 1fr 90px; align-items: center; gap: 10px; margin: 10px 0; }
+.feature-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bar-track { height: 22px; background: #172438; border-radius: 6px; overflow: hidden; }
+.bar { height: 100%; min-width: 3px; border-radius: 6px; }
+.bar.positive { background: var(--red); }
+.bar.negative { background: var(--green); }
+.shap-value { text-align: right; font-variant-numeric: tabular-nums; }
+.waterfall { display: flex; align-items: flex-end; height: 260px; gap: 5px; overflow-x: auto; border-bottom: 1px solid var(--line); padding: 12px 4px 0; }
+.waterfall-item { min-width: 58px; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; }
+.waterfall-value { font-size: 11px; margin-bottom: 5px; }
+.waterfall-bar { width: 34px; border-radius: 5px 5px 0 0; }
+.waterfall-label { writing-mode: vertical-rl; transform: rotate(180deg); height: 86px; font-size: 11px; color: var(--muted); margin-top: 8px; }
+.summary ul { margin: 0; padding-left: 20px; line-height: 1.7; }
+@media (max-width: 700px) {
+  .shell { padding: 20px 10px; }
+  .panel { padding: 18px; }
+  .search-row, .prediction-card, .probability-grid { grid-template-columns: 1fr; }
+  .probability-grid div { border-right: 0; border-bottom: 1px solid var(--line); padding-bottom: 10px; }
+  .probability-grid div:last-child { border-bottom: 0; }
+  .feature-row { grid-template-columns: 120px 1fr 70px; }
+}

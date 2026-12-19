@@ -5,10 +5,46 @@ import tempfile
 import cv2
 import numpy as np
 from fastapi import APIRouter, File, HTTPException, UploadFile
+from pydantic import BaseModel
 
-from backend.qr_analysis.qr_pipeline import analyze_qr_image
+from backend.qr_analysis.qr_pipeline import analyze_qr_image, analyze_url as analyze_url_pipeline
+from backend.qr_analysis.url_classifier import HybridURLClassifier
+from backend.qr_analysis.risk_analyser import assess_url_risk
 
 router = APIRouter()
+_url_classifier = None
+
+
+class URLAnalysisRequest(BaseModel):
+    url: str
+
+
+def _get_url_classifier():
+    global _url_classifier
+    if _url_classifier is None:
+        _url_classifier = HybridURLClassifier()
+    return _url_classifier
+
+
+@router.post("/analyze-url")
+async def analyze_url(request: URLAnalysisRequest):
+    url = request.url.strip()
+    if not url:
+        raise HTTPException(status_code=400, detail="URL is required")
+
+    try:
+        result = analyze_url_pipeline(url)
+    except Exception as error:
+        raise HTTPException(
+            status_code=500,
+            detail="URL analysis failed",
+        ) from error
+
+    return {
+        **result,
+        "url": url,
+        "prediction": result["url_analysis"],
+    }
 
 
 @router.post("/scan-qr")

@@ -1,0 +1,6 @@
+{
+  "catboost_phishing_threshold": 0.5,
+  "urlnet_phishing_threshold": 0.5,
+  "ensemble_phishing_threshold": 0.5,
+  "autoencoder_anomaly_threshold": 0.7219038009643555
+}

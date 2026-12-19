@@ -1,0 +1,519 @@
+{
+  "warning": "Training-only validation comparison. The independent test set was not loaded or used.",
+  "validation": {
+    "split": "Same PhreshPhish-only, domain-separated holdout used for the CatBoost grid experiment.",
+    "rows": 3695,
+    "phishing_rows": 1935,
+    "legitimate_rows": 1760,
+    "feature_invalid_rows_excluded": 2,
+    "sources": {
+      "phreshphish_train": 3687,
+      "phiusiil_clean;phreshphish_train": 8
+    },
+    "active_model_training_overlap": {
+      "reconstructed_active_training_rows": 205381,
+      "candidate_validation_rows_on_active_training_domains": 3167,
+      "candidate_validation_rows_matching_active_training_urls": 3167,
+      "candidate_validation_fraction_matching_active_training_urls": 0.8573748315290934,
+      "candidate_validation_domains_overlapping_active_training": 2690,
+      "provenance_note": "Reconstructed from the checked-in full-data GroupShuffleSplit recipe; the active checkpoint does not store a row-level fit manifest."
+    },
+    "interpretation": "The candidate was selected from this validation fold, so its results are selection-biased. Reconstructing the active model's checked-in full-source fit split places 3,167 of these 3,695 URLs (85.7%) in its training URLs. The checkpoint has no fit-row manifest, so exact artifact provenance is unconfirmed."
+  },
+  "feature_schema": {
+    "matches": true,
+    "feature_count": 37,
+    "active_model_order_matches_current_schema": true,
+    "candidate_model_order_matches_current_schema": true,
+    "active_metadata_matches_current_schema": true,
+    "candidate_metadata_matches_current_schema": true,
+    "feature_names": [
+      "url_length",
+      "scheme_is_https",
+      "url_has_userinfo",
+      "hostname_length",
+      "hostname_label_count",
+      "hostname_subdomain_count",
+      "registrable_domain_available",
+      "public_suffix_label_count",
+      "hostname_longest_label_length",
+      "hostname_digit_count",
+      "hostname_digit_ratio",
+      "hostname_letter_ratio",
+      "hostname_vowel_ratio",
+      "hostname_entropy",
+      "hostname_hyphen_count",
+      "hostname_underscore_count",
+      "hostname_is_ip",
+      "hostname_has_punycode",
+      "path_length",
+      "path_segment_count",
+      "path_dot_count",
+      "path_digit_count",
+      "path_hyphen_count",
+      "path_underscore_count",
+      "path_percent_escape_count",
+      "path_uppercase_count",
+      "query_present",
+      "query_length",
+      "query_parameter_count",
+      "query_digit_count",
+      "query_hyphen_count",
+      "query_underscore_count",
+      "query_percent_escape_count",
+      "query_uppercase_count",
+      "fragment_present",
+      "fragment_length",
+      "fragment_digit_count"
+    ]
+  },
+  "threshold_selection": {
+    "metric_optimized": "validation accuracy",
+    "tie_break": "Lower validation FPR, then lower validation FNR, then closest to the existing 0.50 threshold.",
+    "active": {
+      "threshold": 0.44448874310313635,
+      "selection_rule": "Maximize validation accuracy; ties prefer lower FPR, then lower FNR, then the threshold closest to 0.50.",
+      "metrics": {
+        "n": 3695,
+        "accuracy": 0.959404600811908,
+        "precision": 0.9734748010610079,
+        "recall": 0.9483204134366925,
+        "f1": 0.9607329842931938,
+        "roc_auc": 0.9863941743011511,
+        "false_positive_rate": 0.028409090909090908,
+        "false_negative_rate": 0.05167958656330749,
+        "confusion_matrix_actual_legitimate_phishing": [
+          [
+            1710,
+            50
+          ],
+          [
+            100,
+            1835
+          ]
+        ]
+      }
+    },
+    "experimental_candidate": {
+      "threshold": 0.5205337522699561,
+      "selection_rule": "Maximize validation accuracy; ties prefer lower FPR, then lower FNR, then the threshold closest to 0.50.",
+      "metrics": {
+        "n": 3695,
+        "accuracy": 0.8925575101488498,
+        "precision": 0.9206783369803063,
+        "recall": 0.8697674418604651,
+        "f1": 0.8944990698910443,
+        "roc_auc": 0.9459223044397465,
+        "false_positive_rate": 0.08238636363636363,
+        "false_negative_rate": 0.13023255813953488,
+        "confusion_matrix_actual_legitimate_phishing": [
+          [
+            1615,
+            145
+          ],
+          [
+            252,
+            1683
+          ]
+        ]
+      }
+    },
+    "warning": "These thresholds are validation-derived and must not be treated as final production thresholds without a separate calibration/validation set."
+  },
+  "overall_metrics_at_existing_threshold_0_50": {
+    "active": {
+      "n": 3695,
+      "accuracy": 0.9558863328822733,
+      "precision": 0.9748124330117899,
+      "recall": 0.9400516795865633,
+      "f1": 0.9571165482767693,
+      "roc_auc": 0.9863941743011511,
+      "false_positive_rate": 0.026704545454545453,
+      "false_negative_rate": 0.059948320413436694,
+      "confusion_matrix_actual_legitimate_phishing": [
+        [
+          1713,
+          47
+        ],
+        [
+          116,
+          1819
+        ]
+      ]
+    },
+    "experimental_candidate": {
+      "n": 3695,
+      "accuracy": 0.8909336941813261,
+      "precision": 0.9167573449401524,
+      "recall": 0.8708010335917312,
+      "f1": 0.8931884442088524,
+      "roc_auc": 0.9459223044397465,
+      "false_positive_rate": 0.08693181818181818,
+      "false_negative_rate": 0.12919896640826872,
+      "confusion_matrix_actual_legitimate_phishing": [
+        [
+          1607,
+          153
+        ],
+        [
+          250,
+          1685
+        ]
+      ]
+    },
+    "candidate_minus_active": {
+      "accuracy": -0.06495263870094725,
+      "precision": -0.058055088071637506,
+      "recall": -0.0692506459948321,
+      "f1": -0.06392810406791694,
+      "roc_auc": -0.04047186986140461,
+      "false_positive_rate": 0.060227272727272727,
+      "false_negative_rate": 0.06925064599483202
+    }
+  },
+  "class_subset_outcomes_at_threshold_0_50": {
+    "active": {
+      "phishing_urls": {
+        "n": 1935,
+        "true_positives": 1819,
+        "false_negatives": 116,
+        "recall": 0.9400516795865633
+      },
+      "legitimate_urls": {
+        "n": 1760,
+        "true_negatives": 1713,
+        "false_positives": 47,
+        "specificity": 0.9732954545454545
+      }
+    },
+    "experimental_candidate": {
+      "phishing_urls": {
+        "n": 1935,
+        "true_positives": 1685,
+        "false_negatives": 250,
+        "recall": 0.8708010335917312
+      },
+      "legitimate_urls": {
+        "n": 1760,
+        "true_negatives": 1607,
+        "false_positives": 153,
+        "specificity": 0.9130681818181818
+      }
+    }
+  },
+  "class_subset_outcomes_at_validation_best_threshold": {
+    "active": {
+      "phishing_urls": {
+        "n": 1935,
+        "true_positives": 1835,
+        "false_negatives": 100,
+        "recall": 0.9483204134366925
+      },
+      "legitimate_urls": {
+        "n": 1760,
+        "true_negatives": 1710,
+        "false_positives": 50,
+        "specificity": 0.9715909090909091
+      }
+    },
+    "experimental_candidate": {
+      "phishing_urls": {
+        "n": 1935,
+        "true_positives": 1683,
+        "false_negatives": 252,
+        "recall": 0.8697674418604651
+      },
+      "legitimate_urls": {
+        "n": 1760,
+        "true_negatives": 1615,
+        "false_positives": 145,
+        "specificity": 0.9176136363636364
+      }
+    }
+  },
+  "source_metrics_at_threshold_0_50": {
+    "dataset_source_membership": {
+      "PhiUSIIL": {
+        "rows": 8,
+        "phishing_rows": 1,
+        "legitimate_rows": 7,
+        "models_at_threshold_0_50": {
+          "active": {
+            "n": 8,
+            "accuracy": 1.0,
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
+            "roc_auc": 1.0,
+            "false_positive_rate": 0.0,
+            "false_negative_rate": 0.0,
+            "confusion_matrix_actual_legitimate_phishing": [
+              [
+                7,
+                0
+              ],
+              [
+                0,
+                1
+              ]
+            ]
+          },
+          "experimental_candidate": {
+            "n": 8,
+            "accuracy": 1.0,
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
+            "roc_auc": 1.0,
+            "false_positive_rate": 0.0,
+            "false_negative_rate": 0.0,
+            "confusion_matrix_actual_legitimate_phishing": [
+              [
+                7,
+                0
+              ],
+              [
+                0,
+                1
+              ]
+            ]
+          }
+        }
+      },
+      "PhreshPhish": {
+        "rows": 3695,
+        "phishing_rows": 1935,
+        "legitimate_rows": 1760,
+        "models_at_threshold_0_50": {
+          "active": {
+            "n": 3695,
+            "accuracy": 0.9558863328822733,
+            "precision": 0.9748124330117899,
+            "recall": 0.9400516795865633,
+            "f1": 0.9571165482767693,
+            "roc_auc": 0.9863941743011511,
+            "false_positive_rate": 0.026704545454545453,
+            "false_negative_rate": 0.059948320413436694,
+            "confusion_matrix_actual_legitimate_phishing": [
+              [
+                1713,
+                47
+              ],
+              [
+                116,
+                1819
+              ]
+            ]
+          },
+          "experimental_candidate": {
+            "n": 3695,
+            "accuracy": 0.8909336941813261,
+            "precision": 0.9167573449401524,
+            "recall": 0.8708010335917312,
+            "f1": 0.8931884442088524,
+            "roc_auc": 0.9459223044397465,
+            "false_positive_rate": 0.08693181818181818,
+            "false_negative_rate": 0.12919896640826872,
+            "confusion_matrix_actual_legitimate_phishing": [
+              [
+                1607,
+                153
+              ],
+              [
+                250,
+                1685
+              ]
+            ]
+          }
+        }
+      }
+    },
+    "exact_source_value": {
+      "phiusiil_clean;phreshphish_train": {
+        "rows": 8,
+        "phishing_rows": 1,
+        "legitimate_rows": 7,
+        "models_at_threshold_0_50": {
+          "active": {
+            "n": 8,
+            "accuracy": 1.0,
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
+            "roc_auc": 1.0,
+            "false_positive_rate": 0.0,
+            "false_negative_rate": 0.0,
+            "confusion_matrix_actual_legitimate_phishing": [
+              [
+                7,
+                0
+              ],
+              [
+                0,
+                1
+              ]
+            ]
+          },
+          "experimental_candidate": {
+            "n": 8,
+            "accuracy": 1.0,
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
+            "roc_auc": 1.0,
+            "false_positive_rate": 0.0,
+            "false_negative_rate": 0.0,
+            "confusion_matrix_actual_legitimate_phishing": [
+              [
+                7,
+                0
+              ],
+              [
+                0,
+                1
+              ]
+            ]
+          }
+        }
+      },
+      "phreshphish_train": {
+        "rows": 3687,
+        "phishing_rows": 1934,
+        "legitimate_rows": 1753,
+        "models_at_threshold_0_50": {
+          "active": {
+            "n": 3687,
+            "accuracy": 0.9557906156767019,
+            "precision": 0.974798927613941,
+            "recall": 0.9400206825232679,
+            "f1": 0.9570939720979205,
+            "roc_auc": 0.9863498885939955,
+            "false_positive_rate": 0.026811180832857957,
+            "false_negative_rate": 0.05997931747673216,
+            "confusion_matrix_actual_legitimate_phishing": [
+              [
+                1706,
+                47
+              ],
+              [
+                116,
+                1818
+              ]
+            ]
+          },
+          "experimental_candidate": {
+            "n": 3687,
+            "accuracy": 0.8906970436669379,
+            "precision": 0.9167120304844856,
+            "recall": 0.8707342295760083,
+            "f1": 0.8931317952797666,
+            "roc_auc": 0.9457974540321186,
+            "false_positive_rate": 0.08727895037079293,
+            "false_negative_rate": 0.12926577042399173,
+            "confusion_matrix_actual_legitimate_phishing": [
+              [
+                1600,
+                153
+              ],
+              [
+                250,
+                1684
+              ]
+            ]
+          }
+        }
+      }
+    }
+  },
+  "subgroup_interpretation": {
+    "class_subsets": "At threshold 0.50, the candidate has 134 more false negatives and 106 more false positives than the active model on this fold; however, the active-model results are contaminated by the reconstructed training overlap.",
+    "dataset_sources": "All 3,695 rows are PhreshPhish-attributed. Only 8 are also PhiUSIIL-attributed, and there are no PhiUSIIL-only rows; those 8 rows are far too few to establish source consistency."
+  },
+  "feature_importance_prediction_values_change_top_10": {
+    "active": [
+      {
+        "feature": "scheme_is_https",
+        "importance": 19.87953719386374
+      },
+      {
+        "feature": "hostname_longest_label_length",
+        "importance": 10.117028964949231
+      },
+      {
+        "feature": "hostname_length",
+        "importance": 8.205173162735658
+      },
+      {
+        "feature": "url_length",
+        "importance": 7.535706414023598
+      },
+      {
+        "feature": "hostname_entropy",
+        "importance": 5.486659199298438
+      },
+      {
+        "feature": "hostname_subdomain_count",
+        "importance": 5.4752815045509955
+      },
+      {
+        "feature": "hostname_vowel_ratio",
+        "importance": 5.335853929766422
+      },
+      {
+        "feature": "public_suffix_label_count",
+        "importance": 5.222493396810142
+      },
+      {
+        "feature": "path_segment_count",
+        "importance": 5.0023959235100435
+      },
+      {
+        "feature": "hostname_letter_ratio",
+        "importance": 4.622806219610013
+      }
+    ],
+    "experimental_candidate": [
+      {
+        "feature": "scheme_is_https",
+        "importance": 24.240268791513323
+      },
+      {
+        "feature": "hostname_length",
+        "importance": 9.113710350559886
+      },
+      {
+        "feature": "hostname_longest_label_length",
+        "importance": 8.904782582304152
+      },
+      {
+        "feature": "url_length",
+        "importance": 6.400869798885431
+      },
+      {
+        "feature": "path_length",
+        "importance": 6.100522813118922
+      },
+      {
+        "feature": "public_suffix_label_count",
+        "importance": 5.729764511541271
+      },
+      {
+        "feature": "hostname_subdomain_count",
+        "importance": 5.057403897232771
+      },
+      {
+        "feature": "hostname_letter_ratio",
+        "importance": 4.065918856975309
+      },
+      {
+        "feature": "path_segment_count",
+        "importance": 3.9733126765213864
+      },
+      {
+        "feature": "hostname_entropy",
+        "importance": 3.733483831494789
+      }
+    ]
+  },
+  "integration_assessment": "Do not integrate based on this comparison alone. The candidate was selected on this PhreshPhish holdout, while the reconstructed active fit split contains 85.7% of the holdout URLs. The feature schema matches, but these scores do not establish comparative generalization. Evaluate both models on a fresh domain-separated holdout untouched by either fit before changing the hybrid."
+}

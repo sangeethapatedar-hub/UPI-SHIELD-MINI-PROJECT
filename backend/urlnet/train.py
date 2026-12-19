@@ -120,6 +120,7 @@ def main():
         weight_decay=WEIGHT_DECAY,
     )
 
+    best_accuracy = -1.0
     best_auc = -1.0
     patience_counter = 0
     best_model_path = os.path.join(MODEL_DIR, "urlnet_best.pth")
@@ -154,7 +155,13 @@ def main():
         print(f"Validation F1: {val_metrics['f1']:.4f}")
         print(f"Validation ROC-AUC: {val_metrics['roc_auc']:.4f}")
 
-        if val_metrics["roc_auc"] > best_auc:
+        validation_key = (
+            val_metrics["accuracy"],
+            val_metrics["roc_auc"],
+        )
+        best_key = (best_accuracy, best_auc)
+        if validation_key > best_key:
+            best_accuracy = val_metrics["accuracy"]
             best_auc = val_metrics["roc_auc"]
             patience_counter = 0
 
@@ -186,6 +193,7 @@ def main():
     test_metrics = evaluate(model, test_loader, criterion)
 
     print("\nTraining complete.")
+    print("Best validation accuracy:", round(best_accuracy, 4))
     print("Best validation ROC-AUC:", round(best_auc, 4))
     print("Independent test metrics:", {k: round(v, 4) for k, v in test_metrics.items()})
 

@@ -1,40 +1,44 @@
 {
     "catboost_phishing_threshold": 0.5,
     "urlnet_phishing_threshold": 0.5,
-    "ensemble_phishing_threshold": 0.5,
-    "autoencoder_anomaly_threshold": 0.4489858150482178,
+    "ensemble_phishing_threshold": 0.47,
+    "catboost_weight": 0.80,
+    "urlnet_weight": 0.20,
     "catboost_test_metrics": {
-        "accuracy": 0.8760256153692215,
-        "phishing_precision": 0.9039863879436072,
-        "phishing_recall": 0.8150339688801227,
-        "phishing_f1": 0.8572087126887173,
-        "phishing_roc_auc": 0.9449177986633902,
-        "false_positive_rate": 0.07273062051187626,
+        "threshold": 0.5,
+        "accuracy": 0.9498899779955992,
+        "phishing_precision": 0.9699491447064262,
+        "phishing_recall": 0.9187650536457193,
+        "phishing_f1": 0.9436635556055324,
+        "phishing_roc_auc": 0.9898984722927043,
+        "false_positive_rate": 0.02393665991530105,
         "confusion_matrix_legit_phish": [
             [
-                5036,
-                395
+                5301,
+                130
             ],
             [
-                844,
-                3719
+                371,
+                4196
             ]
         ]
     },
-    "hybrid_cb_ae_test_metrics": {
-        "accuracy": 0.8756253752251351,
-        "phishing_precision": 0.8969392635102822,
-        "phishing_recall": 0.8220468989699758,
-        "phishing_f1": 0.8578616352201258,
-        "false_positive_rate": 0.0793592340268827,
+    "ensemble_test_metrics": {
+        "threshold": 0.5,
+        "accuracy": 0.9484896979395879,
+        "phishing_precision": 0.971821145784816,
+        "phishing_recall": 0.913728924895993,
+        "phishing_f1": 0.9418801489673851,
+        "phishing_roc_auc": 0.9896057702142737,
+        "false_positive_rate": 0.022279506536549438,
         "confusion_matrix_legit_phish": [
             [
-                5000,
-                431
+                5310,
+                121
             ],
             [
-                812,
-                3751
+                394,
+                4173
             ]
         ]
     }

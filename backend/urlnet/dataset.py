@@ -1,12 +1,15 @@
 from pathlib import Path
-from urllib.parse import urlsplit
 
 import numpy as np
 import pandas as pd
 import torch
-from sklearn.model_selection import GroupShuffleSplit
 from torch.utils.data import Dataset
 
+from backend.url_training import (
+    domain_groups,
+    phreshphish_validation_groups,
+    split_training_rows,
+)
 from backend.urlnet.preprocessing import URLPreprocessor
 
 
@@ -33,18 +36,6 @@ class URLDataset(Dataset):
         )
 
 
-def _domain_groups(frame: pd.DataFrame) -> pd.Series:
-    groups = []
-    for url, domain in zip(frame["url"], frame["registrable_domain"]):
-        dom = str(domain).strip().lower()
-        if dom:
-            groups.append(f"domain:{dom}")
-        else:
-            host = (urlsplit(str(url)).hostname or "").lower().rstrip(".")
-            groups.append(f"host:{host or url}")
-    return pd.Series(groups, index=frame.index)
-
-
 def load_and_split_dataset():
     print("Loading combined domain-separated URL datasets...")
 
@@ -53,6 +44,7 @@ def load_and_split_dataset():
 
     train_all["label"] = train_all["label"].astype(int)
     test_df["label"] = test_df["label"].astype(int)
+    validation_groups = phreshphish_validation_groups(train_all)
 
     # Keep all PhreshPhish training URLs and a balanced, de-biased sample of
     # PhiUSIIL URLs (stripping artificial "www." on 65% of PhiUSIIL legitimate
@@ -80,23 +72,14 @@ def load_and_split_dataset():
     pool_df = pd.concat(
         [phresh_df, phi_phish, phi_legit], ignore_index=True
     )
-    pool_groups = _domain_groups(pool_df)
-
-    splitter = GroupShuffleSplit(
-        n_splits=1,
-        test_size=0.15,
-        random_state=RANDOM_SEED,
-    )
-    train_idx, val_idx = next(
-        splitter.split(pool_df, pool_df["label"], pool_groups)
-    )
+    train_idx, val_idx = split_training_rows(pool_df, validation_groups)
 
     train_df = pool_df.iloc[train_idx].reset_index(drop=True)
     val_df = pool_df.iloc[val_idx].reset_index(drop=True)
 
-    train_domains = set(pool_groups.iloc[train_idx])
-    val_domains = set(pool_groups.iloc[val_idx])
-    test_domains = set(_domain_groups(test_df))
+    train_domains = set(domain_groups(pool_df.iloc[train_idx]))
+    val_domains = set(domain_groups(pool_df.iloc[val_idx]))
+    test_domains = set(domain_groups(test_df))
 
     assert train_domains.isdisjoint(val_domains)
     assert train_domains.isdisjoint(test_domains)

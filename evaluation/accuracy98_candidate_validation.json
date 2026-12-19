@@ -1,0 +1,134 @@
+{
+  "validation_scope": "Domain-separated PhreshPhish training holdout only; no independent test data was read or used.",
+  "rows": {
+    "training": 234770,
+    "validation": 3697,
+    "validation_phishing": 1937,
+    "validation_legitimate": 1760,
+    "feature_valid_validation": 3695,
+    "feature_invalid_validation": 2
+  },
+  "thresholds": {
+    "catboost_phishing_threshold": 0.5,
+    "urlnet_phishing_threshold": 0.5,
+    "ensemble_phishing_threshold": 0.5,
+    "autoencoder_anomaly_threshold": 0.7219038009643555,
+    "threshold_note": "Existing 0.50 model thresholds retained; AE threshold derived from an inner legitimate-only holdout of training rows."
+  },
+  "overall": {
+    "catboost": {
+      "n": 3695,
+      "accuracy": 0.8944519621109608,
+      "precision": 0.9000517866390472,
+      "recall": 0.8981912144702843,
+      "f1": 0.8991205380237972,
+      "roc_auc": 0.9518516560958421,
+      "false_positive_rate": 0.10965909090909091,
+      "false_negative_rate": 0.10180878552971576,
+      "confusion_matrix_actual_legitimate_phishing": [
+        [
+          1567,
+          193
+        ],
+        [
+          197,
+          1738
+        ]
+      ]
+    },
+    "urlnet": {
+      "n": 3697,
+      "accuracy": 0.9191236137408709,
+      "precision": 0.8971871968962173,
+      "recall": 0.9550851832731028,
+      "f1": 0.9252313078269567,
+      "roc_auc": 0.9796149739522223,
+      "false_positive_rate": 0.12045454545454545,
+      "false_negative_rate": 0.04491481672689726,
+      "confusion_matrix_actual_legitimate_phishing": [
+        [
+          1548,
+          212
+        ],
+        [
+          87,
+          1850
+        ]
+      ]
+    },
+    "autoencoder_anomaly_only": {
+      "n": 3695,
+      "accuracy": 0.6021650879566982,
+      "precision": 0.9144385026737968,
+      "recall": 0.2651162790697674,
+      "f1": 0.4110576923076923,
+      "roc_auc": 0.7697125322997416,
+      "false_positive_rate": 0.02727272727272727,
+      "false_negative_rate": 0.7348837209302326,
+      "confusion_matrix_actual_legitimate_phishing": [
+        [
+          1712,
+          48
+        ],
+        [
+          1422,
+          513
+        ]
+      ]
+    },
+    "hybrid_without_autoencoder_override": {
+      "n": 3697,
+      "accuracy": 0.9256153638084934,
+      "precision": 0.9113861386138614,
+      "recall": 0.9504388229220444,
+      "f1": 0.9305029062421026,
+      "roc_auc": 0.9773745130708218,
+      "false_positive_rate": 0.10170454545454545,
+      "false_negative_rate": 0.0495611770779556,
+      "confusion_matrix_actual_legitimate_phishing": [
+        [
+          1581,
+          179
+        ],
+        [
+          96,
+          1841
+        ]
+      ]
+    },
+    "hybrid_with_autoencoder_override": {
+      "n": 3697,
+      "accuracy": 0.9266973221530971,
+      "precision": 0.9103448275862069,
+      "recall": 0.9540526587506454,
+      "f1": 0.9316864129064785,
+      "roc_auc": 0.9773745130708218,
+      "false_positive_rate": 0.10340909090909091,
+      "false_negative_rate": 0.04594734124935467,
+      "confusion_matrix_actual_legitimate_phishing": [
+        [
+          1578,
+          182
+        ],
+        [
+          89,
+          1848
+        ]
+      ]
+    }
+  },
+  "autoencoder_reconstruction_error": {
+    "is_probability": false,
+    "legitimate": {
+      "n": 1760,
+      "median": 0.05007612891495228,
+      "p95": 0.46374180465936643
+    },
+    "phishing": {
+      "n": 1935,
+      "median": 0.28042930364608765,
+      "p95": 11.372762012481683
+    }
+  },
+  "decision_rule": "Hybrid without AE: mean of CatBoost and URLNet phishing scores >= ensemble threshold; feature-invalid URLs use URLNet-only fallback. Hybrid with AE: that result OR (CatBoost flag AND AE anomaly) OR (URLNet flag AND AE anomaly)."
+}

@@ -130,8 +130,15 @@ def main():
     print(f"Overall Phishing Probability: {prediction['phishing_probability']}%")
     print(f"  - CatBoost Probability: {prediction.get('catboost_probability')}%")
     print(f"  - URLNet Probability: {prediction.get('urlnet_probability')}%")
-    print(f"  - Autoencoder Anomaly: {prediction.get('autoencoder_flag')}")
     print(f"Detection Summary: {prediction.get('detection_reason')}")
+    shap_result = prediction.get("shap_explanation") or {}
+    if shap_result.get("top_features"):
+        print("Top CatBoost SHAP Features:")
+        for item in shap_result["top_features"]:
+            print(
+                f"  - {item['feature']} = {item['actual_value']}: "
+                f"{item['shap_value']:+.6f} ({item['direction']})"
+            )
     print(f"Threat Intelligence (OpenPhish): {threat_result.get('status')}")
     print("Risk Reasons:")
     for reason in risk["reasons"]:

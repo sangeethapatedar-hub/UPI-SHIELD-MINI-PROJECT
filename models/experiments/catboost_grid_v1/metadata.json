@@ -1,0 +1,78 @@
+{
+  "model_file": "catboost_best.cbm",
+  "feature_count": 37,
+  "feature_names": [
+    "url_length",
+    "scheme_is_https",
+    "url_has_userinfo",
+    "hostname_length",
+    "hostname_label_count",
+    "hostname_subdomain_count",
+    "registrable_domain_available",
+    "public_suffix_label_count",
+    "hostname_longest_label_length",
+    "hostname_digit_count",
+    "hostname_digit_ratio",
+    "hostname_letter_ratio",
+    "hostname_vowel_ratio",
+    "hostname_entropy",
+    "hostname_hyphen_count",
+    "hostname_underscore_count",
+    "hostname_is_ip",
+    "hostname_has_punycode",
+    "path_length",
+    "path_segment_count",
+    "path_dot_count",
+    "path_digit_count",
+    "path_hyphen_count",
+    "path_underscore_count",
+    "path_percent_escape_count",
+    "path_uppercase_count",
+    "query_present",
+    "query_length",
+    "query_parameter_count",
+    "query_digit_count",
+    "query_hyphen_count",
+    "query_underscore_count",
+    "query_percent_escape_count",
+    "query_uppercase_count",
+    "fragment_present",
+    "fragment_length",
+    "fragment_digit_count"
+  ],
+  "csv_label_mapping": {
+    "0": "Phishing",
+    "1": "Legitimate"
+  },
+  "evaluation_target": {
+    "0": "Legitimate",
+    "1": "Phishing"
+  },
+  "threshold": 0.5,
+  "selection_rule": "Among grid candidates with validation FPR no higher than the current-weighting depth-8, learning-rate-0.05 baseline, select highest validation accuracy; ties prefer lower FNR, then higher AUC.",
+  "false_positive_rate_ceiling": 0.0903409090909091,
+  "selected_candidate": {
+    "n": 3695,
+    "accuracy": 0.8909336941813261,
+    "precision": 0.9167573449401524,
+    "recall": 0.8708010335917312,
+    "f1": 0.8931884442088524,
+    "roc_auc": 0.9459223044397465,
+    "false_positive_rate": 0.08693181818181818,
+    "false_negative_rate": 0.12919896640826872,
+    "confusion_matrix_actual_legitimate_phishing": [
+      [
+        1607,
+        153
+      ],
+      [
+        250,
+        1685
+      ]
+    ],
+    "source_weighting": "current",
+    "depth": 6,
+    "learning_rate": 0.05,
+    "best_iteration": 921
+  }
+}

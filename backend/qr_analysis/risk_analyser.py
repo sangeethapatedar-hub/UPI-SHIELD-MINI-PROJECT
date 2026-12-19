@@ -8,7 +8,6 @@ def assess_url_risk(prediction):
     phishing_probability = float(
         prediction.get("phishing_probability", 0)
     )
-    autoencoder_flag = bool(prediction.get("autoencoder_flag", False))
     catboost_flag = bool(prediction.get("catboost_flag", False))
     urlnet_flag = bool(prediction.get("urlnet_flag", False))
 
@@ -16,17 +15,14 @@ def assess_url_risk(prediction):
     reasons = []
 
     if catboost_flag:
-        reasons.append("CatBoost detected phishing-like URL structure.")
+        reasons.append("CatBoost detected phishing-like URL patterns.")
 
     if urlnet_flag:
         reasons.append("URLNet detected phishing-like character/token patterns.")
 
-    if autoencoder_flag:
+    if prediction.get("malformed_hostname_error"):
         risk_score += 15
-        if prediction.get("malformed_hostname_error"):
-            reasons.append("URL hostname failed strict DNS/IDNA validation.")
-        else:
-            reasons.append("Autoencoder detected unusual URL characteristics.")
+        reasons.append("URL hostname failed strict DNS/IDNA validation.")
 
     if not reasons:
         reasons.append("No detection model flagged this URL.")

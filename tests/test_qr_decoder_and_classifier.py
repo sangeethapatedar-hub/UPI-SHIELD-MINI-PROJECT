@@ -100,10 +100,62 @@ def test_hybrid_and_urlnet_classify_real_world_and_phishing_urls():
         assert unet_pred["classification"] == "PHISHING", phish_url
 
 
+def test_shap_explanation_matches_catboost_for_legitimate_and_phishing_urls():
+    hybrid = HybridURLClassifier()
+
+    for url, expected_class in (
+        ("https://google.com", "LEGITIMATE"),
+        ("http://mobildeniz2025firsatlari.duckdns.org/", "PHISHING"),
+    ):
+        prediction = hybrid.predict(url)
+        shap_result = prediction["shap_explanation"]
+
+        assert prediction["classification"] == expected_class
+        assert shap_result["error"] is None
+        assert len(shap_result["top_features"]) == 5
+        assert len(shap_result["all_features"]) == len(
+            hybrid.feature_names
+        )
+        assert all(
+            "feature" in item
+            and "actual_value" in item
+            and "shap_value" in item
+            and "direction" in item
+            and "explanation" in item
+            for item in shap_result["top_features"]
+        )
+
+        absolute_values = [
+            abs(item["shap_value"])
+            for item in shap_result["all_features"]
+        ]
+        assert absolute_values == sorted(absolute_values, reverse=True)
+
+
+def test_arbitrary_real_world_urls_receive_live_shap():
+    hybrid = HybridURLClassifier()
+
+    arbitrary_urls = (
+        "https://www.microsoft.com/en-us/",
+        "https://account--verification-secure.example-top.com/login",
+    )
+    for url in arbitrary_urls:
+        prediction = hybrid.predict(url)
+        shap_result = prediction["shap_explanation"]
+        assert prediction["classification"] in {"LEGITIMATE", "PHISHING"}
+        assert shap_result["error"] is None
+        assert len(shap_result["top_features"]) == 5
+        assert shap_result["baseline"] is not None
+
 def test_qr_pipeline_includes_prediction_and_risk_analysis():
     benign = analyze_qr_image(str(SAMPLE_QR))
     assert benign["success"] is True
     assert benign["prediction"] == "Legitimate"
+    assert benign["shap_headline"] == (
+        "SHAP - Why was this URL considered legitimate?"
+    )
+    assert benign["shap_explanation"]["top_features"]
+    assert benign["shap_summary"]
     assert benign["risk_assessment"]["prediction"] == "Legitimate"
     assert benign["risk_assessment"]["risk_level"] == "LOW"
     assert benign["risk_assessment"]["reasons"]
@@ -112,6 +164,9 @@ def test_qr_pipeline_includes_prediction_and_risk_analysis():
     malicious = analyze_qr_image(str(SAMPLE_MALICIOUS_QR))
     assert malicious["success"] is True
     assert malicious["prediction"] == "Phishing"
+    assert malicious["shap_headline"] == "SHAP - Why was this URL flagged?"
+    assert malicious["shap_explanation"]["top_features"]
+    assert malicious["shap_summary"]
     assert malicious["risk_assessment"]["prediction"] == "Phishing"
     assert malicious["risk_assessment"]["risk_level"] == "HIGH"
     assert malicious["risk_assessment"]["reasons"]

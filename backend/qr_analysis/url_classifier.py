@@ -1,15 +1,19 @@
 import json
+import sys
 from pathlib import Path
 
-import joblib
-import pandas as pd
-import torch
-import torch.nn as nn
-from catboost import CatBoostClassifier
+ROOT = Path(__file__).resolve().parents[2]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
 
-from backend.qr_analysis.url_features_v2 import (
-    FEATURE_NAMES,
-    extract_url_features,
+import numpy as np
+import shap
+from catboost import CatBoostClassifier, Pool
+
+from backend.qr_analysis.catboost_lexical import (
+    CAT_FEATURES,
+    LexicalScorerBundle,
+    extract_base_rows_and_texts,
 )
 from backend.urlnet.predict import (
     DEFAULT_MODEL_PATH as URLNET_MODEL_PATH,
@@ -21,36 +25,9 @@ from backend.urlnet.predict import (
 ROOT = Path(__file__).resolve().parents[2]
 
 CATBOOST_PATH = ROOT / "models" / "url_catboost_v2.cbm"
-AE_PATH = ROOT / "models" / "url_autoencoder_v2.pth"
-SCALER_PATH = ROOT / "models" / "url_autoencoder_v2_scaler.pkl"
+LEXICAL_BUNDLE_PATH = ROOT / "models" / "catboost_v3_lexical.joblib"
+CATBOOST_METADATA_PATH = ROOT / "models" / "url_catboost_v2_features.json"
 THRESHOLD_PATH = ROOT / "models" / "hybrid_thresholds_v2.json"
-
-DEVICE = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-
-
-class URLAutoencoder(nn.Module):
-
-    def __init__(self, input_size):
-        super().__init__()
-
-        self.encoder = nn.Sequential(
-            nn.Linear(input_size, 32),
-            nn.ReLU(),
-            nn.Linear(32, 16),
-            nn.ReLU(),
-            nn.Linear(16, 8),
-        )
-
-        self.decoder = nn.Sequential(
-            nn.Linear(8, 16),
-            nn.ReLU(),
-            nn.Linear(16, 32),
-            nn.ReLU(),
-            nn.Linear(32, input_size),
-        )
-
-    def forward(self, x):
-        return self.decoder(self.encoder(x))
 
 
 class HybridURLClassifier:
@@ -58,8 +35,8 @@ class HybridURLClassifier:
     def __init__(self):
         required_files = [
             CATBOOST_PATH,
-            AE_PATH,
-            SCALER_PATH,
+            LEXICAL_BUNDLE_PATH,
+            CATBOOST_METADATA_PATH,
             THRESHOLD_PATH,
             URLNET_MODEL_PATH,
             URLNET_PREPROCESSOR_PATH,
@@ -73,20 +50,13 @@ class HybridURLClassifier:
 
         self.catboost = CatBoostClassifier()
         self.catboost.load_model(str(CATBOOST_PATH))
+        self.lexical_bundle = LexicalScorerBundle.load(LEXICAL_BUNDLE_PATH)
 
-        checkpoint = torch.load(
-            AE_PATH,
-            map_location=DEVICE,
-            weights_only=True,
-        )
+        with open(CATBOOST_METADATA_PATH, "r", encoding="utf-8") as file:
+            metadata = json.load(file)
+        self.feature_names = list(metadata["feature_names"])
+        self.cat_features = list(metadata.get("cat_features", CAT_FEATURES))
 
-        self.autoencoder = URLAutoencoder(
-            checkpoint["input_size"]
-        ).to(DEVICE)
-        self.autoencoder.load_state_dict(checkpoint["model_state_dict"])
-        self.autoencoder.eval()
-
-        self.scaler = joblib.load(SCALER_PATH)
         self.urlnet = URLNetPredictor(
             model_path=URLNET_MODEL_PATH,
             preprocessor_path=URLNET_PREPROCESSOR_PATH,
@@ -102,94 +72,209 @@ class HybridURLClassifier:
             thresholds.get("urlnet_phishing_threshold", 0.50)
         )
         self.ensemble_threshold = float(
-            thresholds.get("ensemble_phishing_threshold", 0.50)
+            thresholds.get("ensemble_phishing_threshold", 0.47)
         )
-        self.ae_threshold = float(
-            thresholds["autoencoder_anomaly_threshold"]
-        )
+        self.cat_weight = float(thresholds.get("catboost_weight", 0.80))
+        self.urlnet_weight = float(thresholds.get("urlnet_weight", 0.20))
 
         self.phishing_index = list(self.catboost.classes_).index(0)
+        self._shap_explainer = None
+
+    @property
+    def shap_explainer(self):
+        if self._shap_explainer is None:
+            self._shap_explainer = shap.TreeExplainer(self.catboost)
+        return self._shap_explainer
+
+    @staticmethod
+    def _human_feature_explanation(feature_name, feature_value):
+        value = feature_value
+        is_binary_one = str(value).strip().lower() in {
+            "1",
+            "true",
+            "yes",
+        }
+        descriptions = {
+            "is_suspicious_tld": (
+                "The URL uses a suspicious top-level domain."
+                if is_binary_one
+                else "The top-level domain is not in the suspicious-TLD list."
+            ),
+            "is_free_hosting": "The URL is hosted on a free-hosting or dynamic-hosting service.",
+            "double_hyphen_host": "The hostname contains an unusual double-hyphen pattern.",
+            "brand_in_sub_not_dom": "A protected brand name appears in the subdomain rather than the registrable domain.",
+            "brand_in_path_not_dom": "A protected brand name appears in the URL path rather than the registrable domain.",
+            "hostname_is_ip": "The hostname is an IP address instead of a registered domain name.",
+            "hostname_has_punycode": "The hostname uses punycode encoding.",
+            "url_has_userinfo": "The URL contains user-information syntax that can obscure the real destination.",
+            "scheme_is_https": (
+                "The URL uses HTTPS."
+                if is_binary_one
+                else "The URL uses HTTP instead of HTTPS."
+            ),
+            "query_present": "The URL contains a query string.",
+            "fragment_present": "The URL contains a fragment.",
+            "hex_or_hash_in_path": "The URL path contains a hexadecimal or hash-like token.",
+        }
+        if feature_name in descriptions:
+            return descriptions[feature_name]
+        if feature_name.startswith("lex_"):
+            label = feature_name.replace("lex_", "").replace("_", " ")
+            return f"The {label} lexical pattern contributes to the phishing assessment."
+        if "tld" in feature_name:
+            return f"The top-level-domain feature is {value}."
+        if "hostname" in feature_name:
+            return f"The hostname feature {feature_name} has value {value}."
+        if "path" in feature_name:
+            return f"The URL path feature {feature_name} has value {value}."
+        if "subdom" in feature_name or "sub_" in feature_name:
+            return f"The subdomain feature {feature_name} has value {value}."
+        return f"The {feature_name} feature has value {value}."
+
+    def explain_catboost(self, pool, X):
+        if not hasattr(pool, "num_row") or pool.num_row() != 1:
+            raise ValueError("SHAP explanation requires exactly one URL.")
+
+        try:
+            raw_values = np.asarray(
+                self.shap_explainer.shap_values(pool),
+                dtype=float,
+            )
+            if raw_values.ndim == 3:
+                raw_values = raw_values[0, :, self.phishing_index]
+            elif raw_values.ndim == 2:
+                raw_values = -raw_values[0]
+                invert_binary_baseline = True
+            else:
+                raw_values = raw_values.reshape(-1)
+                invert_binary_baseline = False
+            if raw_values.ndim == 1 and "invert_binary_baseline" not in locals():
+                invert_binary_baseline = False
+
+            if raw_values.shape[0] == len(self.feature_names) + 1:
+                raw_values = raw_values[:-1]
+            if raw_values.shape[0] != len(self.feature_names):
+                raise ValueError(
+                    "SHAP contribution count does not match the CatBoost feature schema."
+                )
+
+            expected_value = getattr(
+                self.shap_explainer,
+                "expected_value",
+                0.0,
+            )
+            if isinstance(expected_value, (list, np.ndarray)):
+                expected_array = np.asarray(expected_value).reshape(-1)
+                baseline = float(
+                    expected_array[self.phishing_index]
+                    if expected_array.size > self.phishing_index
+                    else expected_array[0]
+                )
+            else:
+                baseline = float(expected_value)
+            if invert_binary_baseline:
+                baseline = -baseline
+
+            contributions = []
+            for index, feature_name in enumerate(self.feature_names):
+                feature_value = X.iloc[0][feature_name]
+                if hasattr(feature_value, "item"):
+                    feature_value = feature_value.item()
+                shap_value = float(raw_values[index])
+                if isinstance(feature_value, np.generic):
+                    feature_value = feature_value.item()
+                contributions.append({
+                    "feature": feature_name,
+                    "actual_value": feature_value,
+                    "shap_value": shap_value,
+                    "direction": (
+                        "Increases phishing probability"
+                        if shap_value >= 0
+                        else "Decreases phishing probability"
+                    ),
+                    "explanation": self._human_feature_explanation(
+                        feature_name,
+                        feature_value,
+                    ),
+                })
+
+            ranked = sorted(
+                contributions,
+                key=lambda item: abs(item["shap_value"]),
+                reverse=True,
+            )
+            return {
+                "baseline": baseline,
+                "top_features": ranked[:5],
+                "all_features": ranked,
+                "error": None,
+            }
+        except Exception as error:
+            return {
+                "baseline": None,
+                "top_features": [],
+                "all_features": [],
+                "error": f"SHAP explanation unavailable: {error}",
+            }
 
     def predict(self, url):
         urlnet_probability = self.urlnet.predict_proba(url)
         urlnet_flag = urlnet_probability >= self.urlnet_threshold
 
-        try:
-            features = extract_url_features(url)
-        except ValueError as error:
-            # Malformed hostnames (e.g., underscores in phishing hostnames)
-            # cannot be scored by strict IDNA structural features; rely on
-            # URLNet and treat the malformed hostname as an anomaly signal.
-            is_phishing = urlnet_probability >= self.ensemble_threshold
-            return {
-                "url": url,
-                "classification": "PHISHING" if is_phishing else "LEGITIMATE",
-                "phishing_probability": round(urlnet_probability * 100, 2),
-                "catboost_probability": None,
-                "urlnet_probability": round(urlnet_probability * 100, 2),
-                "reconstruction_error": None,
-                "catboost_flag": False,
-                "urlnet_flag": bool(urlnet_flag),
-                "autoencoder_flag": True,
-                "malformed_hostname_error": str(error),
-                "detection_reason": (
-                    "URLNet flagged the URL with a malformed hostname"
-                    if urlnet_flag
-                    else "Malformed URL hostname detected"
-                ),
-            }
+        X, texts = extract_base_rows_and_texts([url])
+        valid_v2 = bool(texts["valid_v2"][0])
 
-        X = pd.DataFrame([features], columns=list(FEATURE_NAMES))
+        for col, vals in self.lexical_bundle.transform_scores(texts).items():
+            X[col] = vals
+        X = X[self.feature_names]
 
-        probabilities = self.catboost.predict_proba(X)
+        pool = Pool(X, cat_features=self.cat_features)
+        probabilities = self.catboost.predict_proba(pool)
         catboost_probability = float(probabilities[0][self.phishing_index])
         catboost_flag = catboost_probability >= self.cat_threshold
+        shap_explanation = self.explain_catboost(pool, X)
 
-        scaled = self.scaler.transform(X)
-        tensor = torch.tensor(scaled, dtype=torch.float32).to(DEVICE)
-
-        with torch.no_grad():
-            reconstructed = self.autoencoder(tensor)
-            reconstruction_error = float(
-                torch.mean((reconstructed - tensor) ** 2, dim=1).item()
-            )
-
-        autoencoder_flag = reconstruction_error >= self.ae_threshold
-
-        ensemble_probability = 0.5 * catboost_probability + 0.5 * urlnet_probability
-        is_phishing = (
-            ensemble_probability >= self.ensemble_threshold
-            or (catboost_flag and autoencoder_flag)
-            or (urlnet_flag and autoencoder_flag)
+        ensemble_probability = (
+            self.cat_weight * catboost_probability
+            + self.urlnet_weight * urlnet_probability
         )
+        is_phishing = ensemble_probability >= self.ensemble_threshold
 
         flagged_models = []
         if catboost_flag:
             flagged_models.append("CatBoost")
         if urlnet_flag:
             flagged_models.append("URLNet")
-        if autoencoder_flag:
-            flagged_models.append("Autoencoder")
 
-        if not flagged_models:
+        if not valid_v2:
+            detection_reason = (
+                "CatBoost and URLNet flagged a malformed URL hostname"
+                if is_phishing
+                else "Malformed URL hostname detected"
+            )
+        elif not flagged_models:
             detection_reason = "No model flagged the URL"
-        elif len(flagged_models) == 3:
-            detection_reason = "All models flagged the URL"
+        elif len(flagged_models) == 2:
+            detection_reason = "Both CatBoost and URLNet flagged the URL"
         else:
-            detection_reason = " and ".join(flagged_models) + " flagged the URL"
+            detection_reason = flagged_models[0] + " flagged the URL"
 
-        return {
+        result = {
             "url": url,
             "classification": "PHISHING" if is_phishing else "LEGITIMATE",
             "phishing_probability": round(ensemble_probability * 100, 2),
             "catboost_probability": round(catboost_probability * 100, 2),
             "urlnet_probability": round(urlnet_probability * 100, 2),
-            "reconstruction_error": reconstruction_error,
             "catboost_flag": bool(catboost_flag),
             "urlnet_flag": bool(urlnet_flag),
-            "autoencoder_flag": bool(autoencoder_flag),
             "detection_reason": detection_reason,
+            "shap_explanation": shap_explanation,
         }
+        if not valid_v2:
+            result["malformed_hostname_error"] = (
+                "URL hostname failed strict DNS/IDNA validation."
+            )
+        return result
 
 
 if __name__ == "__main__":
@@ -203,7 +288,18 @@ if __name__ == "__main__":
 
     print("\n========== HYBRID URL ANALYSIS ==========")
     for key, value in result.items():
+        if key == "shap_explanation":
+            continue
         print(f"{key}: {value}")
+    print("SHAP - Why was this URL "
+          + ("flagged?" if result["classification"] == "PHISHING"
+             else "considered legitimate?"))
+    shap_result = result.get("shap_explanation") or {}
+    for item in shap_result.get("top_features", []):
+        print(
+            f"  - {item['feature']} = {item['actual_value']}: "
+            f"{item['shap_value']:+.6f} ({item['direction']})"
+        )
     print("\n========== RISK ANALYSIS ==========")
     for key, value in risk.items():
         print(f"{key}: {value}")
