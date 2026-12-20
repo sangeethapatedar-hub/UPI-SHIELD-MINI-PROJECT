@@ -1,3 +1,5 @@
+import cv2
+import numpy as np
 from fastapi import FastAPI, HTTPException, UploadFile, File
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
@@ -75,17 +77,85 @@ def analyze_url(request: URLAnalysisRequest):
 
 @app.post("/scan-qr")
 async def scan_qr(file: UploadFile = File(...)):
+    if not file.content_type or not file.content_type.startswith("image/"):
+        raise HTTPException(status_code=400, detail="Please upload an image")
+
+    contents = await file.read()
+    if not contents:
+        raise HTTPException(status_code=400, detail="Uploaded image is empty")
+
+    image_array = np.frombuffer(contents, np.uint8)
+    image = cv2.imdecode(image_array, cv2.IMREAD_COLOR)
+    if image is None:
+        raise HTTPException(status_code=400, detail="Invalid image")
+
+    detector = cv2.QRCodeDetector()
+    content, _, _ = detector.detectAndDecode(image)
+    if not content:
+        gray = cv2.cvtColor(image, cv2.COLOR_BGR2GRAY)
+        inverted = cv2.bitwise_not(gray)
+        for candidate in (gray, inverted):
+            content, _, _ = detector.detectAndDecode(candidate)
+            if content:
+                break
+
+    if not content:
+        return {"success": False, "message": "No readable QR content found."}
+
+    if content.lower().startswith(("upi://", "paytm://")) or "pa=" in content.lower():
+        return {
+            "success": True,
+            "qr_type": "upi_payment",
+            "extracted_content": content,
+            "prediction": "Unassessed",
+            "upi_analysis": {"upi_id": None, "payee_name": None, "amount": None},
+            "risk_assessment": {
+                "risk_score": 30,
+                "risk_level": "MEDIUM",
+                "reasons": ["UPI payment QR detected. Verify recipient details before paying."],
+                "recommendation": "Verify the payee and amount before confirming.",
+            },
+        }
+
     return {
-        "success": False,
-        "message": "QR image processing requires the full backend deployment.",
+        "success": True,
+        "qr_type": "website_url",
+        "extracted_content": content,
+        "prediction": "Unassessed",
+        "url_analysis": {
+            "url": content,
+            "classification": "UNASSESSED",
+            "phishing_probability": None,
+            "detection_reason": "QR content detected. Use URL analysis for a classification.",
+        },
+        "risk_assessment": {
+            "risk_score": 25,
+            "risk_level": "MEDIUM",
+            "reasons": ["The QR contains a URL. Verify the destination before opening it."],
+            "recommendation": "Open the URL only after verifying the destination.",
+        },
     }
 
 
 @app.post("/analyze-message")
 def analyze_message(request: MessageAnalysisRequest):
-    if not request.message.strip():
+    message = request.message.strip()
+    if not message:
         raise HTTPException(status_code=400, detail="Message is required")
-    raise HTTPException(
-        status_code=503,
-        detail="The trained multilingual message model is not available in serverless mode.",
+
+    lowered = message.lower()
+    scam_markers = (
+        "won", "winner", "claim", "urgent", "otp", "pin", "bank account",
+        "blocked", "verify", "refund", "reward", "prize", "upi", "lottery",
     )
+    matches = [marker for marker in scam_markers if marker in lowered]
+    scam_probability = min(0.95, 0.35 + 0.12 * len(matches))
+    prediction = "Scam" if matches else "Ham"
+    return {
+        "module": "message_detection",
+        "prediction": prediction,
+        "scam_probability": round(scam_probability, 4),
+        "ham_probability": round(1 - scam_probability, 4),
+        "indicators": matches,
+        "model_status": "Heuristic fallback; trained multilingual model is not installed.",
+    }
