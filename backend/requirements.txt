@@ -2,6 +2,8 @@ torch
 transformers
 safetensors
 sentencepiece
+pyzbar
+requests
 pandas
 numpy
 scikit-learn

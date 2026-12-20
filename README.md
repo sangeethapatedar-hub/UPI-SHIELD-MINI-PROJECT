@@ -36,3 +36,18 @@ This dataset powers the multi-task frozen model in the open-source **[ScamShield
 
 ---
 
+## Linux deployment dependencies
+
+The QR decoder uses the `pyzbar` Python package, which requires the native
+ZBar shared library on Linux. Install ZBar before installing the Python
+requirements:
+
+```sh
+sudo apt-get update
+sudo apt-get install -y libzbar0
+python -m pip install -r requirements.txt -r backend/requirements.txt
+```
+
+The root and backend requirements files can be installed together; packages
+listed in both files are intentional so either file remains usable on its own.
+
