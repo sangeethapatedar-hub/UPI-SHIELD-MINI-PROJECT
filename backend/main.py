@@ -1,8 +1,10 @@
 from pathlib import Path
+import os
 
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
+from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
 try:
@@ -16,6 +18,24 @@ except ImportError as error:
 
 
 app = FastAPI(title="UPI Shield")
+
+cors_origins = [
+    origin.strip()
+    for origin in os.getenv("CORS_ORIGINS", "").split(",")
+    if origin.strip()
+]
+cors_origins.extend([
+    "https://frontend-alpha-roan-37.vercel.app",
+    "https://frontend-sangeethapatedar-hub.vercel.app",
+])
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=list(dict.fromkeys(cors_origins)),
+    allow_credentials=False,
+    allow_methods=["GET", "POST", "OPTIONS"],
+    allow_headers=["*"],
+)
 
 app.include_router(qr_router)
 
