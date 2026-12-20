@@ -1,8 +1,9 @@
 from pathlib import Path
 
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel
 
 try:
     from backend.qr_analysis.qr_api import router as qr_router
@@ -18,14 +19,52 @@ app = FastAPI(title="UPI Shield")
 
 app.include_router(qr_router)
 
-STATIC_DIR = Path(__file__).resolve().parents[1] / "frontend"
-if STATIC_DIR.exists():
-    app.mount("/assets", StaticFiles(directory=STATIC_DIR), name="assets")
+FRONTEND_BUILD_DIR = Path(__file__).resolve().parents[1] / "frontend" / "dist"
+app.mount(
+    "/assets",
+    StaticFiles(directory=FRONTEND_BUILD_DIR / "assets", check_dir=False),
+    name="assets",
+)
+
+
+class MessageAnalysisRequest(BaseModel):
+    message: str
+
+
+def _detect_message(message):
+    from backend.message_detection import detect_message
+
+    return detect_message(message)
+
+
+@app.post("/analyze-message")
+def analyze_message(request: MessageAnalysisRequest):
+    if not request.message.strip():
+        raise HTTPException(status_code=400, detail="Message is required")
+
+    try:
+        return _detect_message(request.message)
+    except FileNotFoundError as error:
+        raise HTTPException(
+            status_code=503,
+            detail=(
+                "The trained multilingual message model is not installed. "
+                "See models/MODEL_DOWNLOAD_INSTRUCTIONS.md."
+            ),
+        ) from error
+    except ModuleNotFoundError as error:
+        raise HTTPException(
+            status_code=503,
+            detail=(
+                "Message detection dependencies are unavailable. "
+                "Install backend/requirements.txt."
+            ),
+        ) from error
 
 
 @app.get("/", include_in_schema=False)
 async def dashboard():
-    index_path = STATIC_DIR / "index.html"
+    index_path = FRONTEND_BUILD_DIR / "index.html"
     if index_path.exists():
         return FileResponse(index_path)
     return {"status": "UPI Shield API", "docs": "/docs"}
@@ -37,3 +76,11 @@ async def health():
         "status": "healthy",
         "project": "UPI Shield"
     }
+
+
+@app.get("/{path:path}", include_in_schema=False)
+async def frontend_route(path: str):
+    index_path = FRONTEND_BUILD_DIR / "index.html"
+    if index_path.exists():
+        return FileResponse(index_path)
+    raise HTTPException(status_code=404, detail="Not found")

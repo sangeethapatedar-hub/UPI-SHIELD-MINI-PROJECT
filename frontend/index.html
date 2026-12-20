@@ -1,90 +1,14 @@
 <!doctype html>
 <html lang="en">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>UPI Shield QR and URL Explanation</title>
-  <link rel="stylesheet" href="/assets/styles.css">
-</head>
-<body>
-  <main class="shell">
-    <section class="panel">
-      <p class="eyebrow">UPI Shield</p>
-      <h1>Explainable URL &amp; UPI QR Detection</h1>
-
-      <form id="url-form">
-        <label for="url-input">URL to analyze</label>
-        <div class="search-row">
-          <input id="url-input" type="text" required placeholder="https://example.com/login">
-          <button type="submit">Analyze</button>
-        </div>
-      </form>
-      <form id="qr-form">
-        <label for="qr-input">Or scan a QR code</label>
-        <div class="search-row">
-          <input id="qr-input" type="file" required accept="image/*">
-          <button type="submit">Scan QR</button>
-        </div>
-      </form>
-
-      <p id="status" class="status" aria-live="polite"></p>
-
-      <section id="results" class="results hidden">
-        <article id="url-details" class="prediction-card">
-          <div>
-            <p class="label">URL analyzed</p>
-            <p id="analysed-url" class="url"></p>
-          </div>
-          <div>
-            <p class="label">Final classification</p>
-            <strong id="classification" class="classification"></strong>
-          </div>
-        </article>
-
-        <article id="upi-details" class="prediction-card upi-payment-details hidden">
-          <div>
-            <p class="label">UPI payment QR</p>
-            <p id="upi-recipient" class="url"></p>
-          </div>
-          <div>
-            <p class="label">UPI ID</p>
-            <p id="upi-id" class="url"></p>
-          </div>
-          <div>
-            <p class="label">Amount / currency</p>
-            <p id="upi-amount" class="url"></p>
-          </div>
-          <div>
-            <p class="label">Risk assessment</p>
-            <strong id="upi-risk"></strong>
-          </div>
-          <p id="upi-recommendation" class="recommendation"></p>
-        </article>
-
-        <article id="url-probabilities" class="probability-grid">
-          <div><span>CatBoost</span><strong id="catboost-probability">-</strong></div>
-          <div><span>URLNet</span><strong id="urlnet-probability">-</strong></div>
-          <div><span>Hybrid</span><strong id="hybrid-probability">-</strong></div>
-        </article>
-
-        <section class="chart-section">
-          <h2>SHAP feature importance</h2>
-          <p id="explanation-scope" class="scope-note">Explains the CatBoost model only, not URLNet or the hybrid ensemble.</p>
-          <div id="feature-chart" class="feature-chart"></div>
-        </section>
-
-        <section class="chart-section">
-          <h2>Feature contribution waterfall</h2>
-          <div id="waterfall" class="waterfall"></div>
-        </section>
-
-        <section class="summary">
-          <h2 id="summary-title">SHAP - Why was this URL flagged?</h2>
-          <ul id="summary-list"></ul>
-        </section>
-      </section>
-    </section>
-  </main>
-  <script src="/assets/app.js"></script>
-</body>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#0b1118" />
+    <meta name="description" content="UPI Shield security analysis console" />
+    <title>UPI Shield | Security Console</title>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.jsx"></script>
+  </body>
 </html>
