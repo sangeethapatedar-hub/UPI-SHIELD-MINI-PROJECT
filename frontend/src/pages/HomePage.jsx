@@ -183,6 +183,10 @@ export default function HomePage({ scans, apiState }) {
               <LetterReveal text="UPI SHIELD" as="h1" delayPerChar={35} />
             </div>
 
+            <p className="mt-3 font-tech text-lg font-bold uppercase tracking-[0.16em] text-[#25D6A0] sm:text-xl">
+              FARS Fraud Detection
+            </p>
+
             <p className="mt-4 font-tech text-lg font-medium tracking-wide text-[#21B8F3] sm:text-2xl">
               One Scan. One Second. One Step Ahead of Fraud.
             </p>
