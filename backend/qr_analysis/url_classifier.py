@@ -15,13 +15,6 @@ from backend.qr_analysis.catboost_lexical import (
     LexicalScorerBundle,
     extract_base_rows_and_texts,
 )
-from backend.urlnet.predict import (
-    DEFAULT_MODEL_PATH as URLNET_MODEL_PATH,
-    DEFAULT_PREPROCESSOR_PATH as URLNET_PREPROCESSOR_PATH,
-    URLNetPredictor,
-)
-
-
 ROOT = Path(__file__).resolve().parents[2]
 
 CATBOOST_PATH = ROOT / "models" / "url_catboost_v2.cbm"
@@ -38,8 +31,6 @@ class HybridURLClassifier:
             LEXICAL_BUNDLE_PATH,
             CATBOOST_METADATA_PATH,
             THRESHOLD_PATH,
-            URLNET_MODEL_PATH,
-            URLNET_PREPROCESSOR_PATH,
         ]
 
         for path in required_files:
@@ -57,10 +48,17 @@ class HybridURLClassifier:
         self.feature_names = list(metadata["feature_names"])
         self.cat_features = list(metadata.get("cat_features", CAT_FEATURES))
 
-        self.urlnet = URLNetPredictor(
-            model_path=URLNET_MODEL_PATH,
-            preprocessor_path=URLNET_PREPROCESSOR_PATH,
-        )
+        try:
+            from backend.urlnet.predict import URLNetPredictor
+
+            urlnet_model = ROOT / "models" / "urlnet" / "urlnet_best.pth"
+            urlnet_preprocessor = ROOT / "models" / "urlnet" / "preprocessor.json"
+            self.urlnet = URLNetPredictor(
+                model_path=urlnet_model,
+                preprocessor_path=urlnet_preprocessor,
+            )
+        except Exception:
+            self.urlnet = None
 
         with open(THRESHOLD_PATH, "r", encoding="utf-8") as file:
             thresholds = json.load(file)
@@ -218,7 +216,11 @@ class HybridURLClassifier:
             }
 
     def predict(self, url):
-        urlnet_probability = self.urlnet.predict_proba(url)
+        urlnet_probability = (
+            self.urlnet.predict_proba(url)
+            if self.urlnet is not None
+            else 0.0
+        )
         urlnet_flag = urlnet_probability >= self.urlnet_threshold
 
         X, texts = extract_base_rows_and_texts([url])

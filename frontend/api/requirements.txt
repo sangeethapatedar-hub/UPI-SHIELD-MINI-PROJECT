@@ -9,7 +9,3 @@ joblib
 scikit-learn
 shap
 requests
-torch
-transformers
-safetensors
-sentencepiece
