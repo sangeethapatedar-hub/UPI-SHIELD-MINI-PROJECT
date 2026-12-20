@@ -1,6 +1,7 @@
 
 import os
 import tempfile
+import logging
 
 import cv2
 import numpy as np
@@ -12,6 +13,7 @@ from backend.qr_analysis.url_classifier import HybridURLClassifier
 from backend.qr_analysis.risk_analyser import assess_url_risk
 
 router = APIRouter()
+logger = logging.getLogger(__name__)
 _url_classifier = None
 
 
@@ -35,6 +37,7 @@ async def analyze_url(request: URLAnalysisRequest):
     try:
         result = analyze_url_pipeline(url)
     except Exception as error:
+        logger.exception("URL analysis failed for request")
         raise HTTPException(
             status_code=500,
             detail="URL analysis failed",
@@ -86,6 +89,7 @@ async def scan_qr(file: UploadFile = File(...)):
         try:
             result = analyze_qr_image(temporary_path)
         except Exception as error:
+            logger.exception("QR analysis failed for uploaded image")
             raise HTTPException(
                 status_code=500,
                 detail="QR analysis failed"
