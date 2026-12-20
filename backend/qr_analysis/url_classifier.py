@@ -216,12 +216,15 @@ class HybridURLClassifier:
             }
 
     def predict(self, url):
+        urlnet_available = self.urlnet is not None
         urlnet_probability = (
-            self.urlnet.predict_proba(url)
-            if self.urlnet is not None
-            else 0.0
+            self.urlnet.predict_proba(url) if urlnet_available else None
         )
-        urlnet_flag = urlnet_probability >= self.urlnet_threshold
+        urlnet_flag = (
+            urlnet_probability >= self.urlnet_threshold
+            if urlnet_available
+            else None
+        )
 
         X, texts = extract_base_rows_and_texts([url])
         valid_v2 = bool(texts["valid_v2"][0])
@@ -236,11 +239,15 @@ class HybridURLClassifier:
         catboost_flag = catboost_probability >= self.cat_threshold
         shap_explanation = self.explain_catboost(pool, X)
 
-        ensemble_probability = (
-            self.cat_weight * catboost_probability
-            + self.urlnet_weight * urlnet_probability
-        )
-        is_phishing = ensemble_probability >= self.ensemble_threshold
+        if urlnet_available:
+            ensemble_probability = (
+                self.cat_weight * catboost_probability
+                + self.urlnet_weight * urlnet_probability
+            )
+            is_phishing = ensemble_probability >= self.ensemble_threshold
+        else:
+            ensemble_probability = catboost_probability
+            is_phishing = catboost_flag
 
         flagged_models = []
         if catboost_flag:
@@ -249,10 +256,23 @@ class HybridURLClassifier:
             flagged_models.append("URLNet")
 
         if not valid_v2:
+            if not urlnet_available:
+                detection_reason = (
+                    "CatBoost flagged a malformed URL hostname"
+                    if is_phishing
+                    else "Malformed URL hostname detected; URLNet is unavailable"
+                )
+            else:
+                detection_reason = (
+                    "CatBoost and URLNet flagged a malformed URL hostname"
+                    if is_phishing
+                    else "Malformed URL hostname detected"
+                )
+        elif not urlnet_available:
             detection_reason = (
-                "CatBoost and URLNet flagged a malformed URL hostname"
-                if is_phishing
-                else "Malformed URL hostname detected"
+                "CatBoost flagged the URL"
+                if catboost_flag
+                else "CatBoost did not flag the URL; URLNet is unavailable"
             )
         elif not flagged_models:
             detection_reason = "No model flagged the URL"
@@ -266,9 +286,14 @@ class HybridURLClassifier:
             "classification": "PHISHING" if is_phishing else "LEGITIMATE",
             "phishing_probability": round(ensemble_probability * 100, 2),
             "catboost_probability": round(catboost_probability * 100, 2),
-            "urlnet_probability": round(urlnet_probability * 100, 2),
+            "urlnet_probability": (
+                round(urlnet_probability * 100, 2)
+                if urlnet_available
+                else None
+            ),
             "catboost_flag": bool(catboost_flag),
-            "urlnet_flag": bool(urlnet_flag),
+            "urlnet_flag": bool(urlnet_flag) if urlnet_available else None,
+            "urlnet_available": urlnet_available,
             "detection_reason": detection_reason,
             "shap_explanation": shap_explanation,
         }

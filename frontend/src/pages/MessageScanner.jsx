@@ -27,7 +27,7 @@ function MessageResult({ result }) {
             </span>
             <div>
               <span className="font-mono text-[11px] uppercase tracking-[0.18em] text-[#39D5E8]">
-                MULTILINGUAL MESSAGE MODEL
+                MESSAGE CLASSIFIER
               </span>
               <h2 className="mt-1 font-display text-xl text-[#F5F8FC] sm:text-2xl">
                 {result.prediction || "Classification not returned"}
@@ -147,7 +147,7 @@ export default function MessageScanner({ onScan }) {
       <PageHeader
         eyebrow="DETECTION TOOLS / TEXT MESSAGE"
         title="Text Message Scam Scanner"
-        description="Inspect suspicious SMS or chat messages using the trained multilingual transformer classifier."
+        description="Inspect SMS or chat messages using the trained multilingual classifier when its model is installed. The API reports an error instead of guessing when it is unavailable."
       />
 
       <section className="hex-glass-panel rounded-2xl p-6 sm:p-8">
@@ -214,7 +214,7 @@ export default function MessageScanner({ onScan }) {
               Analysing Message
             </strong>
             <span className="text-xs text-[#9AAABD]">
-              Running the multilingual sequence classification model...
+              Running the configured message classifier...
             </span>
           </div>
         </div>

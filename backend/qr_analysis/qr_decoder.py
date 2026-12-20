@@ -2,10 +2,17 @@ import os
 
 import cv2
 import numpy as np
-from pyzbar.pyzbar import decode as pyzbar_decode
+
+try:
+    from pyzbar.pyzbar import decode as pyzbar_decode
+except ImportError:
+    pyzbar_decode = None
 
 
 def _try_pyzbar(image, method):
+    if pyzbar_decode is None:
+        return None
+
     try:
         results = pyzbar_decode(image)
         for result in results:

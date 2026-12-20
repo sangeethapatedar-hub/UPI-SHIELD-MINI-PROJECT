@@ -31,7 +31,9 @@ function UrlResult({ result }) {
             </span>
             <div className="min-w-0">
               <span className="font-mono text-[11px] uppercase tracking-[0.18em] text-[#39D5E8]">
-                HYBRID URL ANALYSIS
+                {analysis.urlnet_available === false
+                  ? "CATBOOST URL ANALYSIS"
+                  : "HYBRID URL ANALYSIS"}
               </span>
               <h2 className="mt-1 font-display text-xl text-[#F5F8FC] sm:text-2xl">
                 {analysis.classification || result.prediction || "Classification not returned"}
@@ -245,7 +247,7 @@ export default function UrlScanner({ onScan }) {
       <PageHeader
         eyebrow="DETECTION TOOLS / URL"
         title="URL Phishing Scanner"
-        description="Analyse a suspicious link using the hybrid CatBoost + URLNet pipeline, OpenPhish feed checks, and CatBoost SHAP feature explanations."
+        description="Analyse suspicious links with the available URL classification models, OpenPhish feed checks, and CatBoost SHAP explanations."
       />
 
       <section className="hex-glass-panel rounded-2xl p-6 sm:p-8">

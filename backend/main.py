@@ -52,6 +52,12 @@ class MessageAnalysisRequest(BaseModel):
 
 
 def _detect_message(message):
+    model_path = Path(__file__).resolve().parents[1] / "models" / "multilingual_scam_model"
+    if not model_path.is_dir():
+        raise FileNotFoundError(
+            "The trained multilingual message model is not installed."
+        )
+
     from backend.message_detection import detect_message
 
     return detect_message(message)
