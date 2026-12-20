@@ -2,7 +2,7 @@ services:
   - type: web
     name: upi-shield
     runtime: docker
-    plan: free
+    plan: 2c-4g
     healthCheckPath: /health
     dockerfilePath: ./Dockerfile
     dockerContext: .

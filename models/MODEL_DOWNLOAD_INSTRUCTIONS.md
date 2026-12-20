@@ -1,20 +1,18 @@
 
 # UPIShield MuRIL Model
 
-The trained multilingual MuRIL model is stored
-in Google Drive because of its large file size.
-
-Model file:
-multilingual_scam_model.zip
-
-Size: 843 MB
+The trained multilingual MuRIL model is stored in this shared Google Drive
+folder because of its size. It contains `model.safetensors` (about 906 MB),
+along with the configuration, tokenizer, and label mapping files.
 
 Download:
 https://drive.google.com/drive/folders/1zn5S58b6mlrSFeaS0h-kG387x_f3Jn9y?usp=drive_link
 
-Instructions:
-1. Download the ZIP file.
-2. Extract it.
-3. Place the multilingual_scam_model
-   folder inside the models directory.
-4. Run the backend prediction code.
+For local inference, download all files into
+`models/multilingual_scam_model/`. The folder must contain `model.safetensors`,
+`config.json`, and `tokenizer.json`.
+
+The Render Docker build downloads this shared folder automatically and checks
+the model weights' SHA-256 before building the image. The service uses CPU
+inference and is configured for Render's `2c-4g` compute plan; update the
+service plan in Render before deploying if it is still on the free plan.
