@@ -28,6 +28,9 @@ frontend origin; the default local setup does not require CORS.
 To serve the production build through FastAPI, run `npm run build` in
 `frontend/`, then start or restart the backend. FastAPI serves
 `frontend/dist/index.html` at `/` and its built assets under `/assets`.
+The Render deployment builds the frontend and backend into one Docker service,
+so frontend API calls use same-origin paths without setting
+`VITE_API_BASE_URL`.
 
 ## Frontend-to-backend mapping
 

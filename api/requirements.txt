@@ -7,7 +7,6 @@ pandas
 catboost
 joblib
 scikit-learn
-shap
 requests
 numpy
 opencv-python-headless

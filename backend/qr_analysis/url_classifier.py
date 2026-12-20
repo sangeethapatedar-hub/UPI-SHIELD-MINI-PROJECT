@@ -7,7 +7,6 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 import numpy as np
-import shap
 from catboost import CatBoostClassifier, Pool
 
 from backend.qr_analysis.catboost_lexical import (
@@ -76,13 +75,6 @@ class HybridURLClassifier:
         self.urlnet_weight = float(thresholds.get("urlnet_weight", 0.20))
 
         self.phishing_index = list(self.catboost.classes_).index(0)
-        self._shap_explainer = None
-
-    @property
-    def shap_explainer(self):
-        if self._shap_explainer is None:
-            self._shap_explainer = shap.TreeExplainer(self.catboost)
-        return self._shap_explainer
 
     @staticmethod
     def _human_feature_explanation(feature_name, feature_value):
@@ -134,44 +126,21 @@ class HybridURLClassifier:
             raise ValueError("SHAP explanation requires exactly one URL.")
 
         try:
-            raw_values = np.asarray(
-                self.shap_explainer.shap_values(pool),
+            shap_values = np.asarray(
+                self.catboost.get_feature_importance(
+                    pool,
+                    type="ShapValues",
+                ),
                 dtype=float,
             )
-            if raw_values.ndim == 3:
-                raw_values = raw_values[0, :, self.phishing_index]
-            elif raw_values.ndim == 2:
-                raw_values = -raw_values[0]
-                invert_binary_baseline = True
-            else:
-                raw_values = raw_values.reshape(-1)
-                invert_binary_baseline = False
-            if raw_values.ndim == 1 and "invert_binary_baseline" not in locals():
-                invert_binary_baseline = False
-
-            if raw_values.shape[0] == len(self.feature_names) + 1:
-                raw_values = raw_values[:-1]
-            if raw_values.shape[0] != len(self.feature_names):
+            if shap_values.ndim != 2 or shap_values.shape[0] != 1:
+                raise ValueError("CatBoost returned an unexpected SHAP shape.")
+            if shap_values.shape[1] != len(self.feature_names) + 1:
                 raise ValueError(
                     "SHAP contribution count does not match the CatBoost feature schema."
                 )
-
-            expected_value = getattr(
-                self.shap_explainer,
-                "expected_value",
-                0.0,
-            )
-            if isinstance(expected_value, (list, np.ndarray)):
-                expected_array = np.asarray(expected_value).reshape(-1)
-                baseline = float(
-                    expected_array[self.phishing_index]
-                    if expected_array.size > self.phishing_index
-                    else expected_array[0]
-                )
-            else:
-                baseline = float(expected_value)
-            if invert_binary_baseline:
-                baseline = -baseline
+            raw_values = -shap_values[0, :-1]
+            baseline = -float(shap_values[0, -1])
 
             contributions = []
             for index, feature_name in enumerate(self.feature_names):

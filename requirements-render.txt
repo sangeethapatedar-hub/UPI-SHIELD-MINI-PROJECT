@@ -1,0 +1,12 @@
+fastapi
+uvicorn
+python-multipart
+opencv-python-headless
+pyzbar
+numpy
+pandas
+catboost
+joblib
+scikit-learn
+requests
+idna
