@@ -1,10 +1,13 @@
 import cv2
 import numpy as np
 from pathlib import Path
+import pytest
 
 from backend.qr_analysis.qr_decoder import decode_qr
+from backend.qr_analysis import qr_pipeline
 from backend.qr_analysis.qr_pipeline import analyze_qr_image
 from backend.qr_analysis.risk_analyser import assess_url_risk
+from backend.qr_analysis.upi_risk_analyser import assess_upi_risk
 from backend.qr_analysis.url_classifier import HybridURLClassifier
 from backend.qr_analysis.url_extractor import analyze_content
 from backend.urlnet.predict import URLNetPredictor
@@ -171,3 +174,54 @@ def test_qr_pipeline_includes_prediction_and_risk_analysis():
     assert malicious["risk_assessment"]["risk_level"] == "HIGH"
     assert malicious["risk_assessment"]["reasons"]
     assert malicious["risk_assessment"]["recommendation"]
+
+
+def test_upi_risk_shap_values_explain_capped_score():
+    valid_payment = analyze_content(
+        "upi://pay?pa=merchant%40okaxis&pn=Merchant&am=10&cu=INR&tn=Thanks"
+    )
+    valid_risk = assess_upi_risk(valid_payment)
+    assert valid_risk["risk_score"] == 0
+    assert valid_risk["shap_explanation"]["baseline"] == 0
+    assert valid_risk["shap_explanation"]["top_features"] == []
+    assert sum(
+        item["shap_value"]
+        for item in valid_risk["shap_explanation"]["all_features"]
+    ) == pytest.approx(valid_risk["risk_score"])
+
+    risky_payment = analyze_content(
+        "upi://pay?pn=&am=0&cu=USD&tn=Urgent%20reward"
+    )
+    risky_risk = assess_upi_risk(risky_payment)
+    shap_result = risky_risk["shap_explanation"]
+    assert risky_risk["risk_score"] == 100
+    assert shap_result["error"] is None
+    assert sum(
+        item["shap_value"] for item in shap_result["all_features"]
+    ) == pytest.approx(100)
+    assert sum(
+        item["shap_value"] for item in shap_result["top_features"]
+    ) == pytest.approx(risky_risk["risk_score"])
+    assert any(item["feature"] == "upi_id_missing" for item in shap_result["all_features"])
+
+
+def test_upi_qr_pipeline_returns_shap_explanation(monkeypatch, capsys):
+    monkeypatch.setattr(
+        qr_pipeline,
+        "decode_qr",
+        lambda _image_path: (
+            "upi://pay?pa=merchant%40okaxis&pn=Merchant&am=10&cu=INR"
+        ),
+    )
+
+    result = analyze_qr_image("unused.png")
+
+    assert result["success"] is True
+    assert result["qr_type"] == "upi_payment"
+    assert result["shap_headline"].startswith("SHAP -")
+    assert result["shap_explanation"]["top_features"] == []
+    assert result["shap_summary"]
+    assert result["risk_assessment"]["shap_explanation"] == result["shap_explanation"]
+    report = capsys.readouterr().out
+    assert "SHAP baseline:" in report
+    assert "No UPI risk features contributed" in report

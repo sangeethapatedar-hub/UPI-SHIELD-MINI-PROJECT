@@ -32,6 +32,8 @@ button { border: 0; border-radius: 10px; background: var(--blue); color: #07111f
 .hidden { display: none; }
 .results { display: grid; gap: 18px; }
 .prediction-card, .probability-grid { display: grid; grid-template-columns: 1fr auto; gap: 16px; background: #0b1422; border: 1px solid var(--line); border-radius: 12px; padding: 18px; }
+.upi-payment-details { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.upi-payment-details .recommendation { grid-column: 1 / -1; margin: 0; color: var(--muted); }
 .url { word-break: break-all; margin: 0; }
 .classification { color: var(--red); font-size: 22px; }
 .classification.legitimate { color: var(--green); }

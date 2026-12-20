@@ -45,16 +45,10 @@ qrForm.addEventListener("submit", async (event) => {
     });
     const data = await response.json();
     if (!response.ok) throw new Error(data.detail || "QR analysis failed");
-    if (data.qr_type !== "website_url") {
-      throw new Error("This QR code does not contain a supported website URL.");
+    if (!["website_url", "upi_payment"].includes(data.qr_type)) {
+      throw new Error("This QR code type is not supported for risk analysis.");
     }
-
-    renderResults({
-      url: data.url_analysis.url,
-      prediction: data.url_analysis,
-      shap_headline: data.shap_headline,
-      shap_summary: data.shap_summary,
-    });
+    renderResults(data);
     status.textContent = "";
   } catch (error) {
     status.textContent = error.message;
@@ -62,23 +56,50 @@ qrForm.addEventListener("submit", async (event) => {
 });
 
 function renderResults(data) {
-  const prediction = data.prediction;
+  const isUpiPayment = data.qr_type === "upi_payment";
+  const prediction = isUpiPayment
+    ? data.risk_assessment
+    : data.url_analysis || data.prediction;
   const shap = prediction.shap_explanation || {};
   const topFeatures = shap.top_features || [];
-  const classification = prediction.classification;
+  const classification = prediction.classification || prediction.prediction;
 
-  document.getElementById("analysed-url").textContent = data.url;
+  document.getElementById("url-details").classList.toggle("hidden", isUpiPayment);
+  document.getElementById("url-probabilities").classList.toggle("hidden", isUpiPayment);
+  document.getElementById("upi-details").classList.toggle("hidden", !isUpiPayment);
+  document.getElementById("explanation-scope").textContent = isUpiPayment
+    ? "Explains contributions to the UPI rule-based risk score, in risk points."
+    : "Explains the CatBoost model only, not URLNet or the hybrid ensemble.";
+  if (isUpiPayment) {
+    const upi = data.upi_analysis || {};
+    document.getElementById("upi-recipient").textContent =
+      upi.payee_name || "Recipient name not provided";
+    document.getElementById("upi-id").textContent =
+      upi.upi_id || "UPI ID not provided";
+    document.getElementById("upi-amount").textContent =
+      [upi.amount, upi.currency].filter(Boolean).join(" ") || "Not specified";
+    document.getElementById("upi-risk").textContent =
+      `${prediction.risk_level} (${prediction.risk_score}/100)`;
+    document.getElementById("upi-recommendation").textContent =
+      prediction.recommendation;
+  }
+
+  document.getElementById("analysed-url").textContent =
+    data.url || data.url_analysis?.url || "";
   const classificationElement = document.getElementById("classification");
   classificationElement.textContent = classification;
   classificationElement.className =
-    "classification " + (classification === "LEGITIMATE" ? "legitimate" : "");
+    "classification " +
+    (["LEGITIMATE", "Legitimate"].includes(classification) ? "legitimate" : "");
 
-  document.getElementById("catboost-probability").textContent =
-    formatProbability(prediction.catboost_probability);
-  document.getElementById("urlnet-probability").textContent =
-    formatProbability(prediction.urlnet_probability);
-  document.getElementById("hybrid-probability").textContent =
-    formatProbability(prediction.phishing_probability);
+  if (!isUpiPayment) {
+    document.getElementById("catboost-probability").textContent =
+      formatProbability(prediction.catboost_probability);
+    document.getElementById("urlnet-probability").textContent =
+      formatProbability(prediction.urlnet_probability);
+    document.getElementById("hybrid-probability").textContent =
+      formatProbability(prediction.phishing_probability);
+  }
 
   renderFeatureChart(topFeatures);
   renderWaterfall(shap, topFeatures);
@@ -106,7 +127,7 @@ function renderFeatureChart(topFeatures) {
     const name = document.createElement("div");
     name.className = "feature-name";
     name.title = item.feature;
-    name.textContent = item.feature;
+    name.textContent = item.label || item.feature;
 
     const track = document.createElement("div");
     track.className = "bar-track";
@@ -165,7 +186,7 @@ function renderWaterfall(shap, topFeatures) {
 
     const label = document.createElement("div");
     label.className = "waterfall-label";
-    label.textContent = item.feature;
+    label.textContent = item.label || item.feature;
 
     column.append(value, bar, label);
     waterfall.appendChild(column);
@@ -173,7 +194,10 @@ function renderWaterfall(shap, topFeatures) {
 }
 
 function renderSummary(data, topFeatures) {
-  const prediction = data.prediction;
+  const prediction =
+    data.url_analysis ||
+    data.risk_assessment ||
+    (typeof data.prediction === "object" ? data.prediction : {});
   const title = document.getElementById("summary-title");
   const list = document.getElementById("summary-list");
   title.textContent =

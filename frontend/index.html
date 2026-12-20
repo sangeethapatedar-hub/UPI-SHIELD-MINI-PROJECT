@@ -3,14 +3,14 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>UPI Shield URL Explanation</title>
+  <title>UPI Shield QR and URL Explanation</title>
   <link rel="stylesheet" href="/assets/styles.css">
 </head>
 <body>
   <main class="shell">
     <section class="panel">
       <p class="eyebrow">UPI Shield</p>
-      <h1>Explainable URL Detection</h1>
+      <h1>Explainable URL &amp; UPI QR Detection</h1>
 
       <form id="url-form">
         <label for="url-input">URL to analyze</label>
@@ -30,7 +30,7 @@
       <p id="status" class="status" aria-live="polite"></p>
 
       <section id="results" class="results hidden">
-        <article class="prediction-card">
+        <article id="url-details" class="prediction-card">
           <div>
             <p class="label">URL analyzed</p>
             <p id="analysed-url" class="url"></p>
@@ -41,7 +41,27 @@
           </div>
         </article>
 
-        <article class="probability-grid">
+        <article id="upi-details" class="prediction-card upi-payment-details hidden">
+          <div>
+            <p class="label">UPI payment QR</p>
+            <p id="upi-recipient" class="url"></p>
+          </div>
+          <div>
+            <p class="label">UPI ID</p>
+            <p id="upi-id" class="url"></p>
+          </div>
+          <div>
+            <p class="label">Amount / currency</p>
+            <p id="upi-amount" class="url"></p>
+          </div>
+          <div>
+            <p class="label">Risk assessment</p>
+            <strong id="upi-risk"></strong>
+          </div>
+          <p id="upi-recommendation" class="recommendation"></p>
+        </article>
+
+        <article id="url-probabilities" class="probability-grid">
           <div><span>CatBoost</span><strong id="catboost-probability">-</strong></div>
           <div><span>URLNet</span><strong id="urlnet-probability">-</strong></div>
           <div><span>Hybrid</span><strong id="hybrid-probability">-</strong></div>
@@ -49,7 +69,7 @@
 
         <section class="chart-section">
           <h2>SHAP feature importance</h2>
-          <p class="scope-note">Explains the CatBoost model only, not URLNet or the hybrid ensemble.</p>
+          <p id="explanation-scope" class="scope-note">Explains the CatBoost model only, not URLNet or the hybrid ensemble.</p>
           <div id="feature-chart" class="feature-chart"></div>
         </section>
 

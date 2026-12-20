@@ -147,6 +147,32 @@ def _print_report(result):
             f"Risk Score: {risk_report.get('risk_score')}/100 "
             f"({risk_report.get('risk_level')})"
         )
+        shap_result = result.get("shap_explanation") or {}
+        print("SHAP - Why was this UPI payment QR assigned this risk?")
+        print(
+            f"SHAP baseline: {shap_result.get('baseline', 0):.1f}; "
+            f"explained risk score: "
+            f"{shap_result.get('output_value', 0):.1f} "
+            f"{shap_result.get('feature_units', 'risk points')}"
+        )
+        contributions = [
+            item
+            for item in shap_result.get("all_features", [])
+            if abs(item.get("shap_value", 0)) > 1e-12
+        ]
+        if contributions:
+            print("UPI SHAP feature contributions:")
+            for item in contributions:
+                print(
+                    f"  - {item.get('label', item['feature'])}: "
+                    f"{item['shap_value']:+.1f} risk points "
+                    f"({item['direction']}). {item['explanation']}"
+                )
+        else:
+            print(
+                "No UPI risk features contributed; all SHAP values are "
+                "0.0 risk points."
+            )
     else:
         print(f"Prediction: {result.get('prediction', 'Unassessed')}")
         print(
@@ -218,6 +244,18 @@ def analyze_qr_image(image_path):
                 "validation": extracted.get("validation"),
             },
             "risk_assessment": upi_risk,
+            "shap_headline": (
+                "SHAP - Why was this UPI payment QR assigned this risk?"
+            ),
+            "shap_explanation": upi_risk["shap_explanation"],
+            "shap_summary": [
+                f"{item['explanation']} This increased the UPI risk score by "
+                f"{item['shap_value']:.1f} points."
+                for item in upi_risk["shap_explanation"]["top_features"]
+                if item["shap_value"] > 0
+            ][:3] or [
+                "No individual risk indicators increased the UPI risk score."
+            ],
         }
 
     # ==================================================
