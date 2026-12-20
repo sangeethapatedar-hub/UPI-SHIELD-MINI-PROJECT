@@ -1,0 +1,13 @@
+.git
+.github
+.pytest_cache
+__pycache__
+backups
+datasets
+docs
+evaluation
+notebooks
+tests
+frontend/node_modules
+frontend/dist
+models/urlnet
