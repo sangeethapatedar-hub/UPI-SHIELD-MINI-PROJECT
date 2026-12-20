@@ -242,6 +242,26 @@ export default function HomePage({ scans, apiState }) {
                 </span>
               </div>
 
+              <div className="mt-5 rounded-lg border border-[#25D6A0]/30 bg-[#25D6A0]/10 p-4">
+                <div className="flex flex-wrap items-baseline justify-between gap-2">
+                  <div>
+                    <span className="block font-tech text-[11px] uppercase tracking-wider text-[#25D6A0]">
+                      Reported Hybrid Accuracy
+                    </span>
+                    <strong className="mt-1 block font-mono text-3xl font-bold text-[#25D6A0]">
+                      95.02%
+                    </strong>
+                  </div>
+                  <span className="font-mono text-[11px] text-[#9AAABD]">
+                    CATBOOST + URLNET · n=9,998
+                  </span>
+                </div>
+                <p className="mt-2 text-xs leading-relaxed text-[#9AAABD]">
+                  Offline URL evaluation from supplied metrics, not an overall SMS or QR score.
+                  URLNet is currently unavailable in the live Render runtime.
+                </p>
+              </div>
+
               <div className="mt-5 grid grid-cols-2 gap-3">
                 <div className="rounded-lg border border-[#96BEDC]/15 bg-[#050B14]/70 p-3.5">
                   <span className="block font-tech text-[11px] uppercase tracking-wider text-[#9AAABD]">
