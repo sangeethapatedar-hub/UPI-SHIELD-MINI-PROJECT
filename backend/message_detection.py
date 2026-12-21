@@ -17,8 +17,8 @@ SCAM_LABEL_ID = 1
 
 MAX_LENGTH = 128
 LIME_BATCH_SIZE = 16
-LIME_NUM_FEATURES = 6
-LIME_NUM_SAMPLES = 50
+LIME_NUM_FEATURES = 4
+LIME_NUM_SAMPLES = 32
 
 # Select GPU if available; otherwise use CPU
 DEVICE = torch.device("cuda" if torch.cuda.is_available() else "cpu")
