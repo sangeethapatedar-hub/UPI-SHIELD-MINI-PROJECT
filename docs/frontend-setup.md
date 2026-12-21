@@ -24,13 +24,14 @@ base can be changed with `VITE_API_BASE_URL` in `frontend/.env`; leave it blank
 to use the Vite proxy or same-origin API paths.
 If you set a different API origin, configure FastAPI CORS for that specific
 frontend origin; the default local setup does not require CORS.
+Production builds use `frontend/.env.production` to call the deployed Render API;
+update that value if the backend URL changes.
 
 To serve the production build through FastAPI, run `npm run build` in
 `frontend/`, then start or restart the backend. FastAPI serves
 `frontend/dist/index.html` at `/` and its built assets under `/assets`.
 The Render deployment builds the frontend and backend into one Docker service,
-so frontend API calls use same-origin paths without setting
-`VITE_API_BASE_URL`.
+and its configured API base points back to that same service.
 
 ## Frontend-to-backend mapping
 
@@ -40,10 +41,15 @@ so frontend API calls use same-origin paths without setting
 | URL analysis | `POST /analyze-url` | JSON `{ "url": "..." }` | Hybrid URL classification and component probabilities in `url_analysis`; `risk_assessment`; CatBoost `shap_explanation`; threat-intelligence status |
 | QR analysis | `POST /scan-qr` | Multipart field `file` (PNG/JPG/JPEG) | `qr_type`, `extracted_content`, `prediction`, `risk_assessment`; URL model output for website QR codes; UPI fields and risk explanation for payment QR codes |
 | Message analysis | `POST /analyze-message` | JSON `{ "message": "..." }` | Pass-through output from the existing `backend.message_detection.detect_message`: `prediction`, `scam_probability`, `ham_probability`, `indicators` |
+| Message explanation | `POST /explain-message` | JSON `{ "message": "..." }` | Message prediction plus an on-demand LIME explanation with word contributions for the predicted class |
 
 `POST /analyze-message` is a thin API adapter around the existing message
 detector; it does not add classification logic. It returns HTTP 503 with a
 specific message when the trained model or its Python dependencies are absent.
+`POST /explain-message` runs LIME only when requested, so ordinary message
+predictions do not incur explanation latency. Production frontend requests use
+the Render API base URL; Vercel also rewrites both message paths when same-origin
+API routing is used.
 The model is not included in this repository; see
 [`models/MODEL_DOWNLOAD_INSTRUCTIONS.md`](../models/MODEL_DOWNLOAD_INSTRUCTIONS.md)
 to obtain it.
@@ -58,9 +64,9 @@ to obtain it.
   project risk score and risk category. The risk score is not a calibrated
   fraud probability.
 - URL CatBoost SHAP contributions and UPI risk-rule SHAP contributions are
-  returned when available. LIME is not implemented. The message API returns
-  probabilities but no risk category, suspicious-phrase indicators, SHAP, or
-  LIME; the UI marks these values as unavailable rather than deriving them.
+  returned when available. Message LIME explanations are optional and describe
+  model contributions, not proof that a message is safe or fraudulent. Message
+  predictions do not include a risk category or suspicious-phrase indicators.
 - Message analysis cannot complete until the multilingual model described
   above is present. The interface reports the backend's 503 response instead
   of showing a placeholder detection.

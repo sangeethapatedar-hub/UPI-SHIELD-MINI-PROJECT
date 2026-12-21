@@ -19,6 +19,10 @@
       "destination": "/api/index"
     },
     {
+      "source": "/explain-message",
+      "destination": "/api/index"
+    },
+    {
       "source": "/(.*)",
       "destination": "/"
     }
