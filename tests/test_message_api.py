@@ -1,6 +1,7 @@
 from fastapi.testclient import TestClient
 
 from backend import main
+from backend.message_detection import risk_level_from_scam_probability
 
 
 client = TestClient(main.app)
@@ -12,6 +13,7 @@ def test_analyze_message_returns_existing_model_output(monkeypatch):
         "prediction": "Scam",
         "scam_probability": 0.9876,
         "ham_probability": 0.0124,
+        "risk_level": "HIGH",
         "indicators": [],
     }
     received = {}
@@ -54,12 +56,20 @@ def test_analyze_message_reports_missing_trained_model(monkeypatch):
     assert "trained multilingual message model is not installed" in response.json()["detail"]
 
 
+def test_message_risk_levels_use_probability_bands():
+    assert risk_level_from_scam_probability(0.2999) == "LOW"
+    assert risk_level_from_scam_probability(0.3) == "MEDIUM"
+    assert risk_level_from_scam_probability(0.6999) == "MEDIUM"
+    assert risk_level_from_scam_probability(0.7) == "HIGH"
+
+
 def test_explain_message_returns_lime_output_on_demand(monkeypatch):
     expected = {
         "module": "message_detection",
         "prediction": "Scam",
         "scam_probability": 0.9876,
         "ham_probability": 0.0124,
+        "risk_level": "HIGH",
         "indicators": [],
         "lime_explanation": {
             "label": "Scam",

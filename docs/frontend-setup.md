@@ -40,7 +40,7 @@ and its configured API base points back to that same service.
 | API status | `GET /health` | None | `status`, `project` |
 | URL analysis | `POST /analyze-url` | JSON `{ "url": "..." }` | Hybrid URL classification and component probabilities in `url_analysis`; `risk_assessment`; CatBoost `shap_explanation`; threat-intelligence status |
 | QR analysis | `POST /scan-qr` | Multipart field `file` (PNG/JPG/JPEG) | `qr_type`, `extracted_content`, `prediction`, `risk_assessment`; URL model output for website QR codes; UPI fields and risk explanation for payment QR codes |
-| Message analysis | `POST /analyze-message` | JSON `{ "message": "..." }` | Pass-through output from the existing `backend.message_detection.detect_message`: `prediction`, `scam_probability`, `ham_probability`, `indicators` |
+| Message analysis | `POST /analyze-message` | JSON `{ "message": "..." }` | `prediction`, scam/ham probabilities, heuristic `risk_level`, and `indicators` |
 | Message explanation | `POST /explain-message` | JSON `{ "message": "..." }` | Message prediction plus an on-demand LIME explanation with word contributions for the predicted class |
 
 `POST /analyze-message` is a thin API adapter around the existing message
@@ -50,6 +50,9 @@ specific message when the trained model or its Python dependencies are absent.
 predictions do not incur explanation latency. Production frontend requests use
 the Render API base URL. The Vercel frontend is a static SPA and does not bundle
 the Python backend or its model dependencies.
+Message `risk_level` uses 30% and 70% scam-probability thresholds; it is a
+heuristic band, not a calibrated fraud-risk estimate. LIME is a separate
+feature-attribution explanation and does not determine the risk band.
 The model is not included in this repository; see
 [`models/MODEL_DOWNLOAD_INSTRUCTIONS.md`](../models/MODEL_DOWNLOAD_INSTRUCTIONS.md)
 to obtain it.

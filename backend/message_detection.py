@@ -57,6 +57,16 @@ def load_model():
     _model.eval()
 
 
+def risk_level_from_scam_probability(probability):
+    """Map scam probability to the project's 30/70 heuristic risk bands."""
+
+    if probability >= 0.7:
+        return "HIGH"
+    if probability >= 0.3:
+        return "MEDIUM"
+    return "LOW"
+
+
 def detect_message(message):
     """
     Classify a message as Scam or Ham.
@@ -88,6 +98,7 @@ def detect_message(message):
 
     ham_probability = probabilities[HAM_LABEL_ID].item()
     scam_probability = probabilities[SCAM_LABEL_ID].item()
+    risk_level = risk_level_from_scam_probability(scam_probability)
 
     prediction_id = int(torch.argmax(probabilities).item())
 
@@ -100,6 +111,7 @@ def detect_message(message):
         "prediction": prediction,
         "scam_probability": round(scam_probability, 4),
         "ham_probability": round(ham_probability, 4),
+        "risk_level": risk_level,
         "indicators": []
     }
 

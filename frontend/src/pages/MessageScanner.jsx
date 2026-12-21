@@ -59,7 +59,7 @@ function MessageResult({ result, onExplain, explaining, explanationError }) {
           <DataValue
             label="Risk Category"
             value={result.risk_level || "Not provided by API"}
-            note="Message endpoint returns Ham/Scam probabilities without a numeric risk band."
+            note="Heuristic band from scam probability: MEDIUM at 30%, HIGH at 70%; not calibrated."
           />
         </div>
         <div className="mt-4 grid gap-4 sm:grid-cols-2">
