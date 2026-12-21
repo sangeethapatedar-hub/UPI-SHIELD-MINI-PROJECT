@@ -16,8 +16,9 @@ HAM_LABEL_ID = 0
 SCAM_LABEL_ID = 1
 
 MAX_LENGTH = 128
-LIME_BATCH_SIZE = 8
-LIME_NUM_SAMPLES = 150
+LIME_BATCH_SIZE = 16
+LIME_NUM_FEATURES = 6
+LIME_NUM_SAMPLES = 50
 
 # Select GPU if available; otherwise use CPU
 DEVICE = torch.device("cuda" if torch.cuda.is_available() else "cpu")
@@ -150,7 +151,7 @@ def explain_message(message):
         message,
         predict_probabilities,
         labels=[prediction_id],
-        num_features=8,
+        num_features=LIME_NUM_FEATURES,
         num_samples=LIME_NUM_SAMPLES,
     )
 
