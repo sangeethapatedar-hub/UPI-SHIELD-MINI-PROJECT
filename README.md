@@ -51,3 +51,10 @@ python -m pip install -r requirements.txt -r backend/requirements.txt
 The root and backend requirements files can be installed together; packages
 listed in both files are intentional so either file remains usable on its own.
 
+## Render deployment
+
+The Render service is built from the repository's `Dockerfile`. The image
+includes the URLNet checkpoint and preprocessor used by the hybrid URL
+classifier. After pushing changes to the connected branch, trigger or wait for
+a Render deploy so the service is rebuilt with these assets.
+

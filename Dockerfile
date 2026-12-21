@@ -34,6 +34,7 @@ RUN pip install --no-cache-dir -r requirements-render.txt
 COPY backend/ ./backend/
 COPY models/url_catboost_v2.cbm models/catboost_v3_lexical.joblib ./models/
 COPY models/url_catboost_v2_features.json models/hybrid_thresholds_v2.json ./models/
+COPY models/urlnet/urlnet_best.pth models/urlnet/preprocessor.json ./models/urlnet/
 COPY --from=message-model-download /models/multilingual_scam_model/ ./models/multilingual_scam_model/
 COPY --from=frontend-build /app/frontend/dist ./frontend/dist
 
