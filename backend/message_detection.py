@@ -16,6 +16,8 @@ HAM_LABEL_ID = 0
 SCAM_LABEL_ID = 1
 
 MAX_LENGTH = 128
+LIME_BATCH_SIZE = 8
+LIME_NUM_SAMPLES = 150
 
 # Select GPU if available; otherwise use CPU
 DEVICE = torch.device("cuda" if torch.cuda.is_available() else "cpu")
@@ -116,23 +118,29 @@ def explain_message(message):
     )
 
     def predict_probabilities(messages):
-        inputs = _tokenizer(
-            [str(text) for text in messages],
-            return_tensors="pt",
-            padding=True,
-            truncation=True,
-            max_length=MAX_LENGTH,
-        )
-        inputs = {
-            key: value.to(DEVICE)
-            for key, value in inputs.items()
-        }
+        texts = [str(text) for text in messages]
+        probability_batches = []
 
-        with torch.no_grad():
-            outputs = _model(**inputs)
-            probabilities = torch.softmax(outputs.logits, dim=1)
+        for start in range(0, len(texts), LIME_BATCH_SIZE):
+            inputs = _tokenizer(
+                texts[start:start + LIME_BATCH_SIZE],
+                return_tensors="pt",
+                padding=True,
+                truncation=True,
+                max_length=MAX_LENGTH,
+            )
+            inputs = {
+                key: value.to(DEVICE)
+                for key, value in inputs.items()
+            }
 
-        return probabilities.cpu().numpy()
+            with torch.inference_mode():
+                outputs = _model(**inputs)
+                probabilities = torch.softmax(outputs.logits, dim=1)
+
+            probability_batches.append(probabilities.cpu())
+
+        return torch.cat(probability_batches, dim=0).numpy()
 
     explainer = LimeTextExplainer(
         class_names=["Ham", "Scam"],
@@ -143,7 +151,7 @@ def explain_message(message):
         predict_probabilities,
         labels=[prediction_id],
         num_features=8,
-        num_samples=300,
+        num_samples=LIME_NUM_SAMPLES,
     )
 
     result["lime_explanation"] = {
