@@ -63,6 +63,18 @@ def _detect_message(message):
     return detect_message(message)
 
 
+def _explain_message(message):
+    model_path = Path(__file__).resolve().parents[1] / "models" / "multilingual_scam_model"
+    if not model_path.is_dir():
+        raise FileNotFoundError(
+            "The trained multilingual message model is not installed."
+        )
+
+    from backend.message_detection import explain_message
+
+    return explain_message(message)
+
+
 @app.post("/analyze-message")
 def analyze_message(request: MessageAnalysisRequest):
     if not request.message.strip():
@@ -70,6 +82,31 @@ def analyze_message(request: MessageAnalysisRequest):
 
     try:
         return _detect_message(request.message)
+    except FileNotFoundError as error:
+        raise HTTPException(
+            status_code=503,
+            detail=(
+                "The trained multilingual message model is not installed. "
+                "See models/MODEL_DOWNLOAD_INSTRUCTIONS.md."
+            ),
+        ) from error
+    except ModuleNotFoundError as error:
+        raise HTTPException(
+            status_code=503,
+            detail=(
+                "Message detection dependencies are unavailable. "
+                "Install backend/requirements.txt."
+            ),
+        ) from error
+
+
+@app.post("/explain-message")
+def explain_message(request: MessageAnalysisRequest):
+    if not request.message.strip():
+        raise HTTPException(status_code=400, detail="Message is required")
+
+    try:
+        return _explain_message(request.message)
     except FileNotFoundError as error:
         raise HTTPException(
             status_code=503,

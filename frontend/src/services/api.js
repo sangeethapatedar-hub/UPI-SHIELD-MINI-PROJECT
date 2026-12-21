@@ -28,6 +28,11 @@ export async function analyzeMessage(message) {
   return data;
 }
 
+export async function explainMessage(message) {
+  const { data } = await api.post("/explain-message", { message });
+  return data;
+}
+
 export function getApiError(error) {
   if (axios.isAxiosError(error)) {
     const detail = error.response?.data?.detail;

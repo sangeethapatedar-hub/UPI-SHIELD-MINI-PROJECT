@@ -101,6 +101,69 @@ def detect_message(message):
     }
 
 
+def explain_message(message):
+    """Return a local LIME explanation for the predicted message class."""
+
+    if not isinstance(message, str) or not message.strip():
+        raise ValueError("Please provide a non-empty message.")
+
+    from lime.lime_text import LimeTextExplainer
+
+    load_model()
+    result = detect_message(message)
+    prediction_id = (
+        SCAM_LABEL_ID if result["prediction"] == "Scam" else HAM_LABEL_ID
+    )
+
+    def predict_probabilities(messages):
+        inputs = _tokenizer(
+            [str(text) for text in messages],
+            return_tensors="pt",
+            padding=True,
+            truncation=True,
+            max_length=MAX_LENGTH,
+        )
+        inputs = {
+            key: value.to(DEVICE)
+            for key, value in inputs.items()
+        }
+
+        with torch.no_grad():
+            outputs = _model(**inputs)
+            probabilities = torch.softmax(outputs.logits, dim=1)
+
+        return probabilities.cpu().numpy()
+
+    explainer = LimeTextExplainer(
+        class_names=["Ham", "Scam"],
+        random_state=0,
+    )
+    explanation = explainer.explain_instance(
+        message,
+        predict_probabilities,
+        labels=[prediction_id],
+        num_features=8,
+        num_samples=300,
+    )
+
+    result["lime_explanation"] = {
+        "label": result["prediction"],
+        "features": [
+            {
+                "word": str(word),
+                "weight": float(weight),
+                "effect": (
+                    "supports_prediction"
+                    if weight > 0
+                    else "opposes_prediction"
+                ),
+            }
+            for word, weight in explanation.as_list(label=prediction_id)
+        ],
+    }
+    return result
+
+
 if __name__ == "__main__":
     test_message = input("Enter a message to check: ")
 

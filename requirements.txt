@@ -10,4 +10,5 @@ torch
 joblib
 scikit-learn
 shap
+lime
 requests

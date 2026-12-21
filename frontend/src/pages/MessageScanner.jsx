@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { ClipboardPaste, MessageSquareText, ShieldAlert, Sparkles, Trash2 } from "lucide-react";
-import { analyzeMessage, getApiError } from "../services/api.js";
+import { analyzeMessage, explainMessage, getApiError } from "../services/api.js";
 import {
   ClassificationBadge,
   DataValue,
@@ -12,10 +12,11 @@ import {
   formatPercent,
 } from "../components/Shared.jsx";
 
-function MessageResult({ result }) {
+function MessageResult({ result, onExplain, explaining, explanationError }) {
   const scam = ["Scam", "SCAM"].includes(result.prediction);
   const confidence = scam ? result.scam_probability : result.ham_probability;
   const indicators = result.indicators || [];
+  const limeExplanation = result.lime_explanation;
 
   return (
     <div className="mt-8 space-y-6">
@@ -90,12 +91,42 @@ function MessageResult({ result }) {
         )}
       </section>
 
-      <Notice>
-        <span className="inline-flex items-center gap-1.5">
-          <Sparkles size={15} className="text-[#21B8F3]" />
-          No SHAP or LIME explanation is provided by the current message detection endpoint.
-        </span>
-      </Notice>
+      <section className="hex-glass-panel rounded-xl p-6">
+        <SectionTitle
+          title="LIME Explanation"
+          description="Request a local explanation of which words influenced this prediction. Contributions are model estimates, not proof that a message is safe or fraudulent."
+        />
+        {limeExplanation ? (
+          <ul className="space-y-2">
+            {limeExplanation.features.map((feature, index) => (
+              <li
+                key={`${feature.word}-${index}`}
+                className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#96BEDC]/15 bg-[#050B14]/60 p-3 text-sm text-[#F5F8FC]"
+              >
+                <span className="font-semibold">{feature.word}</span>
+                <span className="font-mono text-xs text-[#9AAABD]">
+                  {feature.effect === "supports_prediction" ? "Supports" : "Opposes"}{" "}
+                  {limeExplanation.label} · weight {feature.weight.toFixed(4)}
+                </span>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <LoadingButton
+            type="button"
+            loading={explaining}
+            onClick={onExplain}
+            className="mt-1"
+          >
+            <Sparkles size={15} /> Explain with LIME
+          </LoadingButton>
+        )}
+        {explanationError && (
+          <Notice kind="error">
+            {explanationError}
+          </Notice>
+        )}
+      </section>
     </div>
   );
 }
@@ -103,8 +134,11 @@ function MessageResult({ result }) {
 export default function MessageScanner({ onScan }) {
   const [message, setMessage] = useState("");
   const [result, setResult] = useState(null);
+  const [analyzedMessage, setAnalyzedMessage] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+  const [explaining, setExplaining] = useState(false);
+  const [explanationError, setExplanationError] = useState("");
 
   async function pasteClipboard() {
     try {
@@ -121,7 +155,9 @@ export default function MessageScanner({ onScan }) {
   function clearAll() {
     setMessage("");
     setResult(null);
+    setAnalyzedMessage("");
     setError("");
+    setExplanationError("");
   }
 
   async function submit(event) {
@@ -130,15 +166,30 @@ export default function MessageScanner({ onScan }) {
     if (!value) return;
     setLoading(true);
     setError("");
+    setExplanationError("");
     setResult(null);
     try {
       const data = await analyzeMessage(value);
       setResult(data);
+      setAnalyzedMessage(value);
       onScan("SMS", value, data);
     } catch (requestError) {
       setError(getApiError(requestError));
     } finally {
       setLoading(false);
+    }
+  }
+
+  async function requestExplanation() {
+    setExplaining(true);
+    setExplanationError("");
+    try {
+      const data = await explainMessage(analyzedMessage);
+      setResult((current) => ({ ...current, ...data }));
+    } catch (requestError) {
+      setExplanationError(getApiError(requestError));
+    } finally {
+      setExplaining(false);
     }
   }
 
@@ -162,7 +213,7 @@ export default function MessageScanner({ onScan }) {
             <button
               type="button"
               onClick={pasteClipboard}
-              disabled={loading}
+              disabled={loading || explaining}
               className="inline-flex items-center gap-1.5 font-mono text-xs text-[#39D5E8] transition hover:text-[#21B8F3]"
             >
               <ClipboardPaste size={14} /> Paste Message
@@ -190,13 +241,17 @@ export default function MessageScanner({ onScan }) {
                 <button
                   type="button"
                   onClick={clearAll}
-                  disabled={loading}
+                  disabled={loading || explaining}
                   className="bevel-btn bevel-btn-glass px-4 py-3 text-xs"
                 >
                   <Trash2 size={14} /> Clear
                 </button>
               )}
-              <LoadingButton loading={loading} type="submit" disabled={!message.trim()}>
+              <LoadingButton
+                loading={loading}
+                type="submit"
+                disabled={!message.trim() || explaining}
+              >
                 <ShieldAlert size={15} /> Analyse Message
               </LoadingButton>
             </div>
@@ -220,7 +275,14 @@ export default function MessageScanner({ onScan }) {
         </div>
       )}
 
-      {result && <MessageResult result={result} />}
+      {result && (
+        <MessageResult
+          result={result}
+          onExplain={requestExplanation}
+          explaining={explaining}
+          explanationError={explanationError}
+        />
+      )}
     </div>
   );
 }

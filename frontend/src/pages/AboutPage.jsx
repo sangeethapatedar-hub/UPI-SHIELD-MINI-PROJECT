@@ -156,8 +156,9 @@ export default function AboutPage() {
         </div>
 
         <div className="mt-5 rounded-xl border border-[#96BEDC]/15 bg-[#0D1B2A]/60 p-4 font-mono text-xs text-[#9AAABD]">
-          Scope note: Autoencoder anomaly scoring and LIME are not part of the active prediction
-          APIs, and UPI QR risk scoring does not verify recipient identity with banking servers.
+          Scope note: LIME explanations are available on demand for message predictions. Autoencoder
+          anomaly scoring is not part of the active prediction APIs, and UPI QR risk scoring does not
+          verify recipient identity with banking servers.
         </div>
       </SectionReveal>
 

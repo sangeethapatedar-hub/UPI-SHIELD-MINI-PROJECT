@@ -13,5 +13,6 @@ requests
 idna
 torch==2.7.1+cpu
 transformers==5.20.2
+lime==0.2.0.1
 safetensors==0.8.0
 sentencepiece==0.2.3
