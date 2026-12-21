@@ -23,6 +23,9 @@ LIME_NUM_SAMPLES = 32
 # Select GPU if available; otherwise use CPU
 DEVICE = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 
+if DEVICE.type == "cpu":
+    torch.set_num_threads(min(torch.get_num_threads(), 4))
+
 
 # Load the model only when needed
 _tokenizer = None
@@ -92,7 +95,7 @@ def detect_message(message):
         for key, value in inputs.items()
     }
 
-    with torch.no_grad():
+    with torch.inference_mode():
         outputs = _model(**inputs)
         probabilities = torch.softmax(outputs.logits, dim=1)[0]
 
