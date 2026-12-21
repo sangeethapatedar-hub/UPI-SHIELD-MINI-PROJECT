@@ -3,26 +3,6 @@
   "outputDirectory": "dist",
   "rewrites": [
     {
-      "source": "/health",
-      "destination": "/api/index"
-    },
-    {
-      "source": "/analyze-url",
-      "destination": "/api/index"
-    },
-    {
-      "source": "/scan-qr",
-      "destination": "/api/index"
-    },
-    {
-      "source": "/analyze-message",
-      "destination": "/api/index"
-    },
-    {
-      "source": "/explain-message",
-      "destination": "/api/index"
-    },
-    {
       "source": "/(.*)",
       "destination": "/"
     }

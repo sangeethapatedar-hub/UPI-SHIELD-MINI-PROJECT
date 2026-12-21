@@ -48,8 +48,8 @@ detector; it does not add classification logic. It returns HTTP 503 with a
 specific message when the trained model or its Python dependencies are absent.
 `POST /explain-message` runs LIME only when requested, so ordinary message
 predictions do not incur explanation latency. Production frontend requests use
-the Render API base URL; Vercel also rewrites both message paths when same-origin
-API routing is used.
+the Render API base URL. The Vercel frontend is a static SPA and does not bundle
+the Python backend or its model dependencies.
 The model is not included in this repository; see
 [`models/MODEL_DOWNLOAD_INSTRUCTIONS.md`](../models/MODEL_DOWNLOAD_INSTRUCTIONS.md)
 to obtain it.
