@@ -9,6 +9,10 @@ docs
 evaluation
 models/experiments
 models/urlnet
+!models/urlnet/
+models/urlnet/*
+!models/urlnet/urlnet_best.pth
+!models/urlnet/preprocessor.json
 notebooks
 frontend/node_modules
 frontend/dist
