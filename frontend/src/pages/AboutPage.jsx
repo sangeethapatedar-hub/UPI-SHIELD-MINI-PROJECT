@@ -1,4 +1,14 @@
-import { ArrowDown, ArrowRight, Cpu, Layers, QrCode, Shield, ShieldCheck } from "lucide-react";
+import {
+  ArrowDown,
+  ArrowRight,
+  Cpu,
+  Layers,
+  MessageSquareText,
+  QrCode,
+  Shield,
+  ShieldCheck,
+  Sparkles,
+} from "lucide-react";
 import { Link } from "react-router-dom";
 import { SectionReveal } from "../components/MotionPrimitives.jsx";
 import { PageHeader } from "../components/Shared.jsx";
@@ -9,6 +19,7 @@ const TECH_STACK = [
   { name: "CatBoost", desc: "Gradient-boosted decision trees trained on lexical and structural URL features." },
   { name: "URLNet (PyTorch)", desc: "Deep-learning CNN combining character-level and word-level URL embeddings." },
   { name: "SHAP", desc: "TreeExplainer feature attributions for CatBoost URLs and exact Shapley values for UPI QRs." },
+  { name: "LIME", desc: "On-demand local word-level explanations for MuRIL message predictions." },
   { name: "OpenCV & PyZbar", desc: "Multi-pass QR image decoding with quiet-zone padding and adaptive thresholding." },
   { name: "Transformers (MuRIL)", desc: "Sequence classification model for multilingual SMS/chat scam detection." },
   { name: "OpenPhish Feed", desc: "Threat-intelligence URL lookup integrated into the URL analysis pipeline." },
@@ -26,7 +37,7 @@ const ARCHITECTURE_STEPS = [
   },
   {
     title: "Machine Learning & Rule Classification",
-    sub: "Hybrid CatBoost (0.80) + URLNet (0.20) · Multilingual Transformer · UPI Rule Engine",
+    sub: "Hybrid CatBoost (0.80) + URLNet (0.20) · MuRIL Multilingual Transformer · UPI Rule Engine",
   },
   {
     title: "Risk Assessment & Explainability",
@@ -144,21 +155,42 @@ export default function AboutPage() {
 
           <article className="hex-glass-panel rounded-xl p-6">
             <div className="flex items-center gap-2.5 font-tech text-base font-bold uppercase tracking-wider text-[#F5F8FC]">
-              <QrCode size={18} className="text-[#21B8F3]" /> QR Pipeline &amp; Message Model
+              <QrCode size={18} className="text-[#21B8F3]" /> QR Analysis Pipeline
             </div>
             <p className="mt-3 text-sm leading-relaxed text-[#9AAABD]">
               QR images are decoded using OpenCV and PyZbar across multiple preprocessing passes
               (quiet-zone padding, Otsu/adaptive thresholding). Website QRs route to the hybrid URL
               pipeline; UPI payment QRs undergo rule-based URI validation with exact Shapley
-              contributions. Messages are classified using a HuggingFace transformer sequence model.
+              contributions.
+            </p>
+          </article>
+
+          <article className="hex-glass-panel rounded-xl p-6">
+            <div className="flex items-center gap-2.5 font-tech text-base font-bold uppercase tracking-wider text-[#F5F8FC]">
+              <MessageSquareText size={18} className="text-[#39D5E8]" /> MuRIL Message Classifier
+            </div>
+            <p className="mt-3 text-sm leading-relaxed text-[#9AAABD]">
+              The fine-tuned MuRIL transformer classifies messages as scam or ham and returns both
+              class probabilities. It supports multilingual SMS and chat detection; the displayed
+              risk band is a heuristic based on scam probability.
+            </p>
+          </article>
+
+          <article className="hex-glass-panel rounded-xl p-6">
+            <div className="flex items-center gap-2.5 font-tech text-base font-bold uppercase tracking-wider text-[#F5F8FC]">
+              <Sparkles size={18} className="text-[#25D6A0]" /> LIME Message Explanations
+            </div>
+            <p className="mt-3 text-sm leading-relaxed text-[#9AAABD]">
+              LIME runs on demand for a message prediction and highlights words that locally
+              support or oppose the predicted class. These approximate feature contributions help
+              interpret a model result; they are not proof that a message is safe or fraudulent.
             </p>
           </article>
         </div>
 
         <div className="mt-5 rounded-xl border border-[#96BEDC]/15 bg-[#0D1B2A]/60 p-4 font-mono text-xs text-[#9AAABD]">
-          Scope note: LIME explanations are available on demand for message predictions. Autoencoder
-          anomaly scoring is not part of the active prediction APIs, and UPI QR risk scoring does not
-          verify recipient identity with banking servers.
+          Scope note: Autoencoder anomaly scoring is not part of the active prediction APIs, and
+          UPI QR risk scoring does not verify recipient identity with banking servers.
         </div>
       </SectionReveal>
 

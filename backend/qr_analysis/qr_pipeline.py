@@ -195,7 +195,7 @@ def analyze_qr_image(image_path):
     if not content:
         return {
             "success": False,
-            "message": "No readable QR content found.",
+            "message": "No QR found in the uploaded image.",
         }
 
     # STEP 2: Identify QR content

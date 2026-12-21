@@ -89,6 +89,21 @@ def test_analyze_url_includes_catboost_shap_explanation():
     )
 
 
+def test_analyze_url_rejects_input_without_a_web_url(monkeypatch):
+    def unexpected_analysis(_url):
+        raise AssertionError("Invalid URL input must not reach URL analysis.")
+
+    monkeypatch.setattr(qr_api, "analyze_url_pipeline", unexpected_analysis)
+
+    response = client.post(
+        "/analyze-url",
+        json={"url": "this is not a URL"},
+    )
+
+    assert response.status_code == 422
+    assert response.json() == {"detail": "No URL found."}
+
+
 def test_analyze_arbitrary_real_world_url():
     response = client.post(
         "/analyze-url",
@@ -132,5 +147,5 @@ def test_scan_qr_rejects_image_without_readable_qr():
 
     assert response.status_code == 422
     assert response.json() == {
-        "detail": "No readable QR content found."
+        "detail": "No QR found in the uploaded image."
     }

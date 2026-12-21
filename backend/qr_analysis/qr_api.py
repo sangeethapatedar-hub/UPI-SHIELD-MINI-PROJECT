@@ -9,6 +9,7 @@ from fastapi import APIRouter, File, HTTPException, UploadFile
 from pydantic import BaseModel
 
 from backend.qr_analysis.qr_pipeline import analyze_qr_image, analyze_url as analyze_url_pipeline
+from backend.qr_analysis.url_extractor import analyze_content
 from backend.qr_analysis.url_classifier import HybridURLClassifier
 from backend.qr_analysis.risk_analyser import assess_url_risk
 
@@ -31,8 +32,8 @@ def _get_url_classifier():
 @router.post("/analyze-url")
 async def analyze_url(request: URLAnalysisRequest):
     url = request.url.strip()
-    if not url:
-        raise HTTPException(status_code=400, detail="URL is required")
+    if analyze_content(url).get("type") != "website_url":
+        raise HTTPException(status_code=422, detail="No URL found.")
 
     try:
         result = analyze_url_pipeline(url)
@@ -100,7 +101,7 @@ async def scan_qr(file: UploadFile = File(...)):
                 status_code=422,
                 detail=result.get(
                     "message",
-                    "No readable QR content found"
+                        "No QR found in the uploaded image."
                 )
             )
 

@@ -31,9 +31,7 @@ function UrlResult({ result }) {
             </span>
             <div className="min-w-0">
               <span className="font-mono text-[11px] uppercase tracking-[0.18em] text-[#39D5E8]">
-                {analysis.urlnet_available === false
-                  ? "CATBOOST URL ANALYSIS"
-                  : "HYBRID URL ANALYSIS"}
+                URL ANALYSIS
               </span>
               <h2 className="mt-1 font-display text-xl text-[#F5F8FC] sm:text-2xl">
                 {analysis.classification || result.prediction || "Classification not returned"}
@@ -126,8 +124,8 @@ function UrlResult({ result }) {
       {explanation && (
         <section className="hex-glass-panel rounded-xl p-6">
           <SectionTitle
-            title="SHAP Feature Explanation (CatBoost)"
-            description="Feature contributions explain the CatBoost component only, not URLNet or the hybrid ensemble."
+            title="SHAP Explanation"
+            description="CatBoost feature contributions for this URL analysis."
           />
           {explanation.error ? (
             <Notice>{explanation.error}</Notice>
@@ -188,13 +186,6 @@ function UrlResult({ result }) {
             </ul>
           )}
         </section>
-      )}
-
-      {!explanation && (
-        <Notice>
-          The backend did not include a SHAP explanation in this response. LIME is not implemented
-          by the current API.
-        </Notice>
       )}
 
       {result.threat_intelligence && (

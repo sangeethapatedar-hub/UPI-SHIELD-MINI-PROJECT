@@ -43,6 +43,10 @@ and its configured API base points back to that same service.
 | Message analysis | `POST /analyze-message` | JSON `{ "message": "..." }` | `prediction`, scam/ham probabilities, heuristic `risk_level`, and `indicators` |
 | Message explanation | `POST /explain-message` | JSON `{ "message": "..." }` | Message prediction plus an on-demand LIME explanation with word contributions for the predicted class |
 
+`POST /analyze-url` returns HTTP 422 with `No URL found.` when the input is not
+a web URL. `POST /scan-qr` returns HTTP 422 with `No QR found in the uploaded
+image.` when an otherwise valid image contains no readable QR code.
+
 `POST /analyze-message` is a thin API adapter around the existing message
 detector; it does not add classification logic. It returns HTTP 503 with a
 specific message when the trained model or its Python dependencies are absent.

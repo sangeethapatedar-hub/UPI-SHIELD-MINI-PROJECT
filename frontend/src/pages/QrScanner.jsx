@@ -234,11 +234,11 @@ function QrResult({ result }) {
       {explanation && (
         <section className="hex-glass-panel rounded-xl p-6">
           <SectionTitle
-            title="Detection Explanations (SHAP)"
+            title="SHAP Explanation"
             description={
               result.qr_type === "upi_payment"
                 ? "Feature-by-feature Shapley breakdown of the UPI rule-based risk score."
-                : "CatBoost feature contributions; this does not explain URLNet or the hybrid ensemble."
+                : "CatBoost feature contributions for the URL detected in this QR code."
             }
           />
           {explanation.error ? (
@@ -275,12 +275,6 @@ function QrResult({ result }) {
         </section>
       )}
 
-      {!explanation && (
-        <Notice>
-          The QR response did not include an explanation. The result above is the backend&apos;s
-          classification only.
-        </Notice>
-      )}
     </div>
   );
 }
